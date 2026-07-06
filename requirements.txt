@@ -1,0 +1,34 @@
+# Python 3 Dependencies for CDE Theme Package
+#
+# On x86_64 Linux: pip install -r requirements.txt works as-is.
+#
+# On Termux (proot-distro with Debian/Ubuntu):
+#   Install most packages via apt inside proot, then use pip only for
+#   colors.py which has no apt package:
+#     apt install python3-pyqt5 python3-pil python3-yaml python3-xdg python3-xlib
+#     pip3 install colors.py --break-system-packages
+#   See README.txt "Termux" section for full setup instructions.
+
+# Core GUI Framework
+# Termux/proot: apt install python3-pyqt5
+PyQt5>=5.15.0
+
+# Image Processing
+# Termux/proot: apt install python3-pil
+Pillow>=8.0.0
+
+# Color Utilities (provides 'colors' module with hsv, hex)
+# https://github.com/mattrobenolt/colors.py — latest PyPI version is 0.2.2
+colors.py>=0.2.0
+
+# Desktop Integration
+pyxdg>=0.27
+
+# X11 Integration (Linux)
+python-xlib>=0.31
+
+# Configuration (used by Opts.py)
+PyYAML>=5.4.0
+
+# Optional: systemd notification (try/except in cdepanel.py, not required)
+# systemd-python>=234; sys_platform == "linux"
