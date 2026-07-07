@@ -9,6 +9,8 @@ import Globals
 import ui_ColorDialog
 import WorkspaceFuncs
 import os
+import glob
+import shutil
 import time
 from pprint import pprint
 from MiscFun import *
@@ -139,8 +141,7 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         configfile=Globals.configfile
         defaultconfigfile=Globals.configdir+'/config.default'
         if os.path.exists(defaultconfigfile):
-            cmd=""" cp {defaultconfigfile} {configfile} """.format(**locals())
-            execWSysLibsStdO(cmd)
+            shutil.copyfile(defaultconfigfile, configfile)
         self.loadConfigFile()
         return
 
@@ -156,8 +157,8 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         backup=Globals.configfile+'.backup'
         cache=Globals.cache
 
-        cmd=""" cp {configfile} {backup}""".format(**locals())
-        execWSysLibsStdO(cmd)
+        if os.path.isfile(configfile):
+            shutil.copyfile(configfile, backup)
 
         newconfigstr=self.plainTextEdit.toPlainText()
         with open(configfile, 'w', encoding='utf-8') as f:
@@ -173,8 +174,18 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
     def clearIconCache(self):
         print("Emptying icon cache. At next startup, icons will be refreshed")
         cache=Globals.cache
-        cmd="""rm -rf {cache}/* """.format(**locals())
-        execWSysLibsStdO(cmd)
+        #was: rm -rf {cache}/*  — delete the cache dir's CONTENTS in Python.
+        #Guarded so an empty/blank `cache` can never expand to `rm -rf /*`.
+        if cache and os.path.isdir(cache):
+            for _item in os.listdir(cache):
+                _p=os.path.join(cache,_item)
+                if os.path.isdir(_p) and not os.path.islink(_p):
+                    shutil.rmtree(_p, ignore_errors=True)
+                else:
+                    try:
+                        os.remove(_p)
+                    except OSError:
+                        pass
 
     def spinTitleHeight(self):
         self.mainwindow.opts.internaltitleheight=self.spinBox_2.value()
@@ -246,9 +257,7 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         self.mainwindow.theme.updateTheme(delay=self.updateThemeDelay)
     #load backdropdir all .pm files, remove extension and put in list
     def loadBackdropDir(self,directory):
-        cmd='ls'+' '+directory+'/*.pm'
-        output=execWSysLibsStdO(cmd)
-        lines=output.splitlines() #array with elements=lines
+        lines=sorted(glob.glob(os.path.join(directory,'*.pm')))
         bds=[]
         for l in lines:
             basename=os.path.basename(l)
@@ -285,8 +294,8 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         ret = message.question(self,'', messagestr, message.Yes | message.No)
         if ret == message.No:return
         self.mainwindow.switchPalette(1)
-        cmd="""rm {oldfullfilename} """.format(**locals())
-        output=execWSysLibsStdO(cmd)
+        if os.path.isfile(oldfullfilename):
+            os.remove(oldfullfilename)
         Globals.palettes=self.mainwindow.opts.loadPaletteDir(Globals.palettedir)
         self.setCurrentPalettefileActiveInList()
         #wtf listWidget.clear calls selectPalette for some reason and then pick the wrong palette. so before clear set the right palette select active first
@@ -300,8 +309,7 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         #todo add validate here
         oldfilename=Globals.palettedir+'/'+self.mainwindow.opts.currentpalettefile
         newfilename=Globals.palettedir+'/'+text
-        cmd="""cp {oldfilename} {newfilename}  """.format(**locals())
-        output=execWSysLibsStdO(cmd)
+        shutil.copyfile(oldfilename, newfilename)
         Globals.palettes=self.mainwindow.opts.loadPaletteDir(Globals.palettedir)
         self.listWidget.clear()
         self.addPalettesToList()
@@ -340,8 +348,8 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
     def backupPalette(self):
         filename=Globals.palettedir+'/'+self.mainwindow.opts.currentpalettefile
         tmpfilename=os.path.normpath(os.path.join(Globals.tmpdir,self.mainwindow.opts.currentpalettefile))
-        cmd=""" cp {filename} {tmpfilename} """.format(**locals())
-        output=execWSysLibsStdO(cmd)
+        if os.path.isfile(filename):
+            shutil.copyfile(filename, tmpfilename)
     def editColor(self,colnr):
         #init color for ColorPicker
         bgcol=Globals.colorshash['bg_color_'+str(colnr)]
@@ -403,8 +411,8 @@ class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
         filename=Globals.palettedir+'/'+self.mainwindow.opts.currentpalettefile
         #copy back old paletefile
         tmpfilename=os.path.normpath(os.path.join(Globals.tmpdir,self.mainwindow.opts.currentpalettefile))
-        cmd=""" cp {tmpfilename} {filename} """.format(**locals())
-        output=execWSysLibsStdO(cmd)
+        if os.path.isfile(tmpfilename):
+            shutil.copyfile(tmpfilename, filename)
         self.mainwindow.readPaletteFile()
         self.updateStyleSheet()
         self.delayedApplyStyleSheet(delay=self.applyStyleSheetDelay)

@@ -118,6 +118,8 @@ except ImportError:
     from PyQt5 import sip
 import os.path
 import re
+import glob
+import shutil
 from xdg import DesktopEntry
 import subprocess
 from pprint import pprint
@@ -676,8 +678,8 @@ class CdePanel(QtWidgets.QWidget):
         layoutfile=os.path.normpath(os.path.join(Globals.configdir,'layout'))
         backup=layoutfile+'.backup'
         print('Copying old layout file to '+backup)
-        cmd='cp'+' '+layoutfile+' '+backup
-        execWSysLibsStdO(cmd)
+        if os.path.isfile(layoutfile):
+            shutil.copyfile(layoutfile, backup)
         print('SAVING LAYOUT TO FILE '+layoutfile)
         buttontype=''
         app='NOAPP'
@@ -1266,16 +1268,15 @@ class CdePanel(QtWidgets.QWidget):
     def newDrawerFile(self):
         appmanager=self.findAppBrowser()
         drawerdir=Globals.drawerdir
-        cmd='ls -v '+drawerdir+'/Drawer*'
-        lines=execWSysLibsStdO(cmd).splitlines()
-        lastline=lines[len(lines)-1]
-        match=re.search(r'Drawer(\d+)',lastline)
-        N=int(match.group(1))+1
-        newdrawerfile=re.sub(r'Drawer(\d+)','Drawer'+str(N),lastline)
-        cmd='touch '+newdrawerfile
-        #cmd="""echo '{appmanager}' > '{newdrawerfile}' """.format(**locals())
+        #was: ls -v {drawerdir}/Drawer*  then touch the next number. Now pure
+        #Python: highest existing DrawerN + 1 (also fixes the crash when none exist).
+        existing=glob.glob(os.path.join(drawerdir,'Drawer*'))
+        nums=[int(m.group(1)) for f in existing
+              for m in [re.search(r'Drawer(\d+)$', os.path.basename(f))] if m]
+        N=(max(nums)+1) if nums else 1
+        newdrawerfile=os.path.join(drawerdir,'Drawer'+str(N))
         print(newdrawerfile)
-        execWSysLibsStdO(cmd)
+        open(newdrawerfile,'a',encoding='utf-8').close()   # touch
         return newdrawerfile
     def newDrawerButton(self,b,drawerfile):
     #def newDrawerButton(self,b):
@@ -1763,10 +1764,15 @@ class CdePanel(QtWidgets.QWidget):
 #if target not exist: copy 
 def cp_dir(source, target):
     if os.path.isdir(target):
-        #without * it makes a new dir target/source and copies it here
-        cmd='cp -a '+source+'/* '+target
-        print(cmd)
-        execWSysLibsStdO(cmd)
+        #copy the CONTENTS of source into the existing target dir
+        #(was: cp -a {source}/* {target})
+        for _item in os.listdir(source):
+            _s=os.path.join(source,_item)
+            _d=os.path.join(target,_item)
+            if os.path.isdir(_s):
+                shutil.copytree(_s,_d,symlinks=True,dirs_exist_ok=True)
+            else:
+                shutil.copy2(_s,_d)
     else:
         #this doesnt work if target already exist
         shutil.copytree(source,target,symlinks=True)

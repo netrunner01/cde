@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 # PYTHON 3 COMPATIBILITY
 import os.path
+import glob
+import shutil
 import yaml
 #from ColorFun import readMotifColors, replaceColors
 import Globals
@@ -37,17 +39,16 @@ class Opts():
     def save(self,filename):
         backup=filename+'.backup'
         print('Copying old config file to '+backup)
-        cmd='cp'+' '+filename+' '+backup
-        output=execWSysLibsStdO(cmd)
+        if os.path.isfile(filename):
+            shutil.copyfile(filename, backup)
         print('Opts() SAVING CONFIG FILE '+filename)
         with open(filename, "w", encoding="utf-8") as outfile:
             yaml.dump(self.__dict__, outfile)
     #todo move out of opts
     def loadPaletteDir(self,palettedir):
-        cmd='ls'+' '+palettedir+'/*.dp'
-        output=execWSysLibsStdO(cmd)
-        lines=output.splitlines() #array with elements=lines
-        return [os.path.basename(l) for l in lines]
+        #was: ls {palettedir}/*.dp  — replaced with glob (sorted, like ls)
+        files=sorted(glob.glob(os.path.join(palettedir,'*.dp')))
+        return [os.path.basename(f) for f in files]
     #has to be globals for other files also to use
     @classmethod
     def paletteFile2Ix(self,palettefilename):
