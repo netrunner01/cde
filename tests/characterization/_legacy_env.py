@@ -17,8 +17,11 @@ the output, so this can't silently corrupt the oracle.
 """
 from __future__ import annotations
 
+import contextlib
 import os
+import shutil
 import sys
+import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -132,3 +135,43 @@ def setup_theme_env(font: str = "DejaVu Serif", fontStyle: str = "", fontSize: i
     for mod in ("XfceDecor", "ThemeGtk", "MotifColors"):
         sys.modules.pop(mod, None)
     return g
+
+
+@contextlib.contextmanager
+def pinned_layout_env():
+    """Sandbox the environment so `GenDefaultDrawersAndLayout.generate()`'s
+    env-coupled calendar/DE detection resolves deterministically on ANY host
+    (the Windows dev box OR a provisioned Linux/WSL host), instead of depending
+    on which desktop tools and `.desktop` files happen to be installed.
+
+    generate() probes live desktop state three ways:
+      * `xdg-mime`/`ps`/`dconf`/`gsettings` subprocesses,
+      * `os.path.expanduser("~")/.local/share/applications/
+        cdemotif-calendar.desktop`,
+      * hardcoded `/usr/share/applications/<calendar>.desktop` candidates.
+
+    The Phase-1 golden pins calendar/DE to NOAPP (they are not characterized
+    live). We guarantee that by pointing HOME at an empty temp dir (so no user
+    `.desktop` files are found) and blanking PATH (so the tool lookups raise
+    FileNotFoundError and fall through to NOAPP) — reproducing the "no live
+    desktop env" condition the original Windows capture ran under.
+
+    Caveat: a system-wide calendar app installed under /usr/share/applications
+    would still be detected — a genuine live-detection case the golden
+    deliberately does not cover. Neither target host has one.
+    """
+    keys = ("HOME", "USERPROFILE", "PATH")
+    saved = {k: os.environ.get(k) for k in keys}
+    home = tempfile.mkdtemp(prefix="cde_pin_home_")
+    try:
+        os.environ["HOME"] = home
+        os.environ["USERPROFILE"] = home
+        os.environ["PATH"] = ""
+        yield
+    finally:
+        for k in keys:
+            if saved[k] is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = saved[k]
+        shutil.rmtree(home, ignore_errors=True)

@@ -15,7 +15,7 @@ import tempfile
 
 import pytest
 
-from _legacy_env import setup_theme_env
+from _legacy_env import pinned_layout_env, setup_theme_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORPUS_DIR = os.path.join(HERE, "fixtures_desktop").replace("\\", "/")
@@ -48,7 +48,8 @@ def regenerated(layout_golden):
     try:
         os.makedirs(os.path.join(scriptdir, "drawers"), exist_ok=True)
         shutil.copyfile(PREFERRED_SRC, os.path.join(scriptdir, "preferredapps"))
-        G.generate(scriptdir, layout_golden["meta"]["nitems"])
+        with pinned_layout_env():
+            G.generate(scriptdir, layout_golden["meta"]["nitems"])
         out = {"layout": None, "allapps": None, "drawers": {}}
         for fname in ("layout", "allapps"):
             p = os.path.join(scriptdir, fname)

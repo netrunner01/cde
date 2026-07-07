@@ -11,11 +11,13 @@ orders them by a preferred list, chomps+reverses each drawer, and writes the
   * supply a fixed `preferredapps` file.
 
 The environment-coupled bits (calendar auto-detect via `xdg-mime`, DE detection
-via `ps`, hardcoded `/usr/share/...` candidates) are NOT mocked — they simply
-resolve to `NOAPP`/`None` here because those tools/paths are absent, which is
-itself deterministic. That means this fixture pins the **catalog + drawer
-ordering logic** faithfully; it does NOT characterize live calendar/DE
-detection (those get their own coverage when their phase is scoped).
+via `ps`, user/`~/.local` + `/usr/share` `.desktop` candidates) are pinned to
+`NOAPP`/`None` via `pinned_layout_env()` (empty HOME + blank PATH), so the
+result is identical on the Windows dev box and a provisioned Linux/WSL host —
+not dependent on which desktop tools/files happen to be installed. That means
+this fixture pins the **catalog + drawer ordering logic** faithfully; it does
+NOT characterize live calendar/DE detection (those get their own coverage when
+their phase is scoped).
 
 Absolute corpus paths in the output are normalized to `<CORPUS>` and separators
 to `/`, so the golden is host-independent (capture on Windows == verify on WSL).
@@ -34,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 
-from _legacy_env import REPO, setup_theme_env
+from _legacy_env import REPO, pinned_layout_env, setup_theme_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORPUS_DIR = os.path.join(HERE, "fixtures_desktop").replace("\\", "/")
@@ -73,7 +75,8 @@ def main() -> int:
         os.makedirs(os.path.join(scriptdir, "drawers"), exist_ok=True)
         shutil.copyfile(PREFERRED_SRC, os.path.join(scriptdir, "preferredapps"))
 
-        G.generate(scriptdir, NITEMS)
+        with pinned_layout_env():
+            G.generate(scriptdir, NITEMS)
 
         result = {"layout": None, "allapps": None, "drawers": {}}
         for fname in ("layout", "allapps"):
@@ -98,8 +101,8 @@ def main() -> int:
             "corpus": "tests/characterization/fixtures_desktop (8 synthetic .desktop)",
             "note": (
                 "Catalog + drawer ordering pinned via synthetic corpus. Calendar/"
-                "DE detection resolve to NOAPP/None here (tools absent) — not "
-                "characterized live."
+                "DE detection pinned to NOAPP/None via pinned_layout_env (empty "
+                "HOME + blank PATH) — host-independent, not characterized live."
             ),
         },
         **result,
