@@ -1,7 +1,27 @@
 # Phase 2 Plan — Eliminate the `shell=True` command-injection class
 
-**Status:** **APPROVED 2026-07-07 — Option A** (eliminate all `shell=True`,
-ColorFun included). First phase that **modifies `legacy/cde/` source.**
+**Status:** **DONE 2026-07-07 — Option A** (approved & executed). All `shell=True`
+eliminated. Branch `phase2-shell-hardening`. See "Results" below.
+
+## Results (2026-07-07)
+
+- **36 call sites across 10 files** converted (33 wrapper sites + a 2nd,
+  previously-uninventoried shell layer in `ThemeBackdrops.py`: `_run_cmd_logged`
+  + 2 direct `subprocess.run(shell=True)` + 12 callers).
+- `MiscFun` wrappers rewritten to argv `shell=False` (`run_capture`,
+  `run_capture_oe`, `run_bg`); old names removed; a `_as_argv` guard rejects the
+  old string contract.
+- Groups: **A** fs-ops → `shutil`/`glob`/`pathlib` (also fixes the `rm -rf`
+  empty-path hazard + D-9 `ls -v` crash); **B/C** single/multi commands → argv;
+  **D** pipelines (`find`/`locate`/`grep`, `ps|grep`, 13-command `convert`) →
+  `os.walk`/Python filtering / per-line `shlex.split` (no shell).
+- **Gates green:** `grep shell=True` = 0 live; `py_compile` all modules OK;
+  Phase-1 golden masters unchanged (18 passed / 2 xfailed); new security suite
+  `tests/test_subprocess_hardening.py` (6 passed, 1 skipped) — incl. a proof that
+  a `; rm -rf / $(whoami)` payload reaches the child as one literal argv element.
+- **Not yet done (HITL / needs X11):** re-run `/modernize-harden` scan to
+  formally close SEC-004/006/007/008; WSL/X11 smoke of the side-effect callers
+  (`gtk-launch`/`xfconf`); commit is on the branch, **not pushed**.
 **Command:** `/modernize-transform` (module: `MiscFun.py` + call sites)
 **Generated:** 2026-07-07
 **Prereq met:** Phase 1 golden masters exist (`color_derivation`, `theme_output`,
