@@ -71,7 +71,15 @@ palette=[
 '#938eab73bf00'
 ]
 
+# D-2 FIX (Phase 3): X11 color-name tokens used by the Black/White palettes
+# previously failed the hex regex and fell through to grey. Resolve the names
+# the shipped palettes actually use before hex matching. Other unknown tokens
+# still fall through to grey, unchanged.
+_X11_NAMES={'black':'#000000','white':'#ffffff'}
 def encode16bpp(color):
+    named=_X11_NAMES.get(color.strip().lower())
+    if named is not None:
+        color=named
     match=re.search('#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$',color)
     if match:
         a=match.group(1)
@@ -150,8 +158,8 @@ def CalculateColorsForDarkBackground(bg_color):
     color_value = bg_color[0] 
     color_value += XmCOLOR_DARK_BS_FACTOR * (XmMAX_SHORT - color_value) / 100.0 
     bs_color[0] = color_value
-    color_value = bg_color[0]
-    color_value += XmCOLOR_DARK_BS_FACTOR * (XmMAX_SHORT - color_value) / 100.0 
+    color_value = bg_color[1]   # D-1 FIX (Phase 3): green shadow from green, was bg_color[0]
+    color_value += XmCOLOR_DARK_BS_FACTOR * (XmMAX_SHORT - color_value) / 100.0
     bs_color[1] = color_value
     color_value = bg_color[2]
     color_value += XmCOLOR_DARK_BS_FACTOR * (XmMAX_SHORT - color_value) / 100.0 

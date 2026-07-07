@@ -11,9 +11,8 @@ Layers:
                        it for the refactor). Needs the legacy host.
   * PROPERTIES       — invariants that hold for every palette regardless of
                        exact values (COLOR-3, COLOR-10, COLOR-11).
-  * DEFECT MARKERS   — D-1 / D-2: assert the buggy legacy output today, marked
-                       xfail(strict) against the *fixed* expectation so Phase 3
-                       flips them from xfail to pass.
+  * DEFECT MARKERS   — D-1 / D-2: now fixed in Phase 3; assert the corrected
+                       output (were xfail(strict) against today's bug in P1/P2).
 """
 from __future__ import annotations
 
@@ -111,53 +110,43 @@ def test_four_color_mode_collapses_sets_5678_to_2(golden):
 
 
 # --------------------------------------------------------------------------- #
-# DEFECT MARKERS — decided FIX, so these document today's bug and will flip    #
-# from xfail(strict) to pass in Phase 3.                                       #
+# DEFECT MARKERS — D-1 and D-2 were decided FIX and are now fixed in Phase 3;  #
+# these assert the corrected behavior (previously xfail against today's bug).  #
 # --------------------------------------------------------------------------- #
 def _d2_palettes(golden):
     return [n for n, e in golden["palettes"].items() if e["flags"]["d2_nonhex_base"]]
 
 
-def test_D2_nonhex_bases_are_grey_today(golden):
-    """D-2 (characterization): today, non-hex base tokens like 'Black' render
-    as grey #888888. This documents the bug we are about to fix."""
+def test_D2_nonhex_bases_now_resolve_not_grey(golden):
+    """D-2 FIXED (Phase 3): non-hex base tokens like 'Black'/'White' now resolve
+    to real colors via encode16bpp's name map, instead of falling through to
+    grey #888888. Every captured D-2 palette must have a non-grey background."""
     d2 = _d2_palettes(golden)
     if not d2:
         pytest.skip("no non-hex-base palettes captured")
     # At least Black.dp / BlackWhite.dp / White.dp are expected here.
-    offenders = 0
-    for name in d2:
-        cs = golden["palettes"][name].get("n8", {})
-        if cs.get("bg_color_1") == GREY:
-            offenders += 1
-    assert offenders > 0, "expected some D-2 palettes to be grey in the baseline"
+    grey = [
+        name
+        for name in d2
+        if golden["palettes"][name].get("n8", {}).get("bg_color_1") == GREY
+    ]
+    assert not grey, f"D-2 palettes still grey after fix: {grey}"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D-2 = FIX (Phase 3): Black/White must resolve to real colors, not grey",
-)
 def test_D2_black_palette_resolves_to_real_black(golden):
-    """POST-FIX expectation. Fails today (grey), must pass after Phase 3 adds
-    name->RGB resolution. When Phase 3 lands, remove the xfail marker."""
+    """D-2 FIXED (Phase 3): Black.dp resolves to real black after encode16bpp
+    gained name->RGB resolution (was grey #888888 pre-fix)."""
     black = golden["palettes"].get("Black.dp", {}).get("n8", {})
     if not black:
         pytest.skip("Black.dp not captured")
     assert black.get("bg_color_1") == "#000000"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D-1 = FIX (Phase 3): dark-bg bottom-shadow green must derive from "
-    "green, not red",
-)
 @requires_legacy
 def test_D1_dark_bottom_shadow_uses_green_channel(golden, motifcolors):
-    """POST-FIX expectation for D-1. Today `bs_color[1]` is computed from the
-    RED input channel (MotifColors.py:153). After the fix it must come from the
-    GREEN channel. We recompute the correct value and compare.
-
-    Fails today (proving the bug); flips to pass once Phase 3 fixes line 153.
+    """D-1 FIXED (Phase 3): dark-bg `bs_color[1]` now derives from the GREEN
+    input channel (MotifColors.py:153), not red. We recompute the correct value
+    from the green channel and assert the derivation matches.
     """
     mc = motifcolors
     # Find one captured dark, non-grey colorset to check.
@@ -176,11 +165,22 @@ def test_D1_dark_bottom_shadow_uses_green_channel(golden, motifcolors):
     palette_dir = os.path.join(os.path.dirname(mc.__file__), "..", "palettes")
     lines = open(os.path.join(palette_dir, name), encoding="utf-8").read().splitlines()
     base = mc.bbpToRGB(mc.encode16bpp(lines[setno - 1]))
-    # Correct green bottom-shadow: derived from base green, dark formula.
-    green = base[1]
-    green += mc.XmCOLOR_DARK_BS_FACTOR * (mc.XmMAX_SHORT - green) / 100.0
-    expected_green_byte = mc.rgbToHex([0, green, 0])[3:5]  # high byte of green
+
+    def dark_bs(v):  # the dark-background bottom-shadow derivation
+        return v + mc.XmCOLOR_DARK_BS_FACTOR * (mc.XmMAX_SHORT - v) / 100.0
+
+    # rgbToHex emits #RRRRGGGGBBBB and round_colors_6 keeps each channel's high
+    # byte, so the green high byte is chars [5:7] (the Phase-1 draft sliced [3:5],
+    # the RED field, which is why this never validly passed). Compare the
+    # green-derived byte, and require it to differ from the red-derived byte so
+    # the palette actually distinguishes the D-1 bug.
+    from_green = mc.rgbToHex([0, dark_bs(base[1]), 0])[5:7]
+    from_red = mc.rgbToHex([0, dark_bs(base[0]), 0])[5:7]
+    assert from_green != from_red, f"{name} base r==g, can't distinguish D-1"
 
     cs = mc.readMotifColors2(8, os.path.join(palette_dir, name))
     actual_green_byte = cs[f"bs_color_{setno}"][3:5]
-    assert actual_green_byte == expected_green_byte
+    assert actual_green_byte == from_green, (
+        f"{name} set{setno}: bs green byte {actual_green_byte} != green-derived "
+        f"{from_green} (D-1 fix must derive green from green, not red {from_red})"
+    )
