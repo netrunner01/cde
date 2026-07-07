@@ -1,0 +1,45 @@
+graph TD
+  subgraph Presentation
+    SHELL[SHELL: cdepanel.py]
+    WIDGETS[WIDGETS: PicButton*/Drawer/VBox]
+    COLOR[COLOR: ColorDialog/MotifColors/Help]
+  end
+  subgraph System_Integration
+    WM[WM: WorkspaceFuncs + ewmh]
+    THEME[THEME: Theme/Gtk/Xfce/Lxqt/Decor]
+    CONFIG[CONFIG: Opts/DefaultApps/GenLayout]
+  end
+  subgraph Foundation
+    IMAGE[IMAGE: ColorFun]
+    CORE[CORE: Globals/MiscFun/platform_utils]
+  end
+  INSTALL[INSTALL: install.py/switchtheme/startpanel]
+
+  SHELL --> WIDGETS
+  SHELL --> WM
+  SHELL --> CONFIG
+  SHELL --> IMAGE
+  SHELL --> COLOR
+  SHELL --> THEME
+  SHELL --> CORE
+  WIDGETS --> WM
+  WIDGETS --> IMAGE
+  WIDGETS --> CONFIG
+  WIDGETS --> CORE
+  WM --> CORE
+  CONFIG --> CORE
+  IMAGE --> WIDGETS
+  IMAGE --> CORE
+  CORE --> IMAGE
+  COLOR --> WM
+  COLOR --> THEME
+  COLOR --> CORE
+  THEME --> COLOR
+  THEME --> WM
+  THEME --> CORE
+  INSTALL --> THEME
+  INSTALL --> COLOR
+  INSTALL --> CONFIG
+  INSTALL --> CORE
+
+  %% Cycles flagged in assessment: CORE<->IMAGE (Globals<->ColorFun), THEME<->COLOR (MotifColors)

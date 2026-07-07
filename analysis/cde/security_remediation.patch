@@ -1,0 +1,87 @@
+# CDE 1.5.2 security remediation patch
+# Apply from the project root:  git apply analysis/cde/security_remediation.patch
+# Covers SEC-001 (High), SEC-002/003 (Med), SEC-005/006 (Low). No credential hunks (none found).
+--- a/legacy/cde/scripts/WorkspaceFuncs.py
++++ b/legacy/cde/scripts/WorkspaceFuncs.py
+@@ -4,6 +4,7 @@
+ #import subprocess
+ import os,sys
+ import re
++import shlex
+ try:
+     from ewmh import EWMH
+     ewmh = EWMH()
+@@ -148,9 +149,11 @@
+ #and removes 'dummypid' from blnkerlist
+ def findPidAddToBlinkerList(command):
+     #if command=='google-chrome-stable':command='chrome'#hmm doesnt seem tow ork try some other time
++    # SEC-001: shell-quote the .desktop-derived command so metacharacters
++    # cannot inject into the ps|grep pipeline run under shell=True.
+     cmd="""
+     ps --sort=start_time uxa|grep {command}
+-    """.format(**locals())
++    """.format(command=shlex.quote(command))
+     #output=subprocess.check_output(cmd, shell=True, universal_newlines=True)
+     output=execWSysLibsStdO(cmd)
+     lines=output.splitlines()
+@@ -196,7 +199,7 @@
+         #xdg-open doesnt work consistently on all systems. Sometimes it just opens the .desktop file
+         #in a text editor. So use gtk-launch for now. But this doesnt accept the full path
+         desktopentrybase=os.path.basename(desktopentrypath)
+-        cmd='gtk-launch '+desktopentrybase 
++        cmd='gtk-launch '+shlex.quote(desktopentrybase)   # SEC-002: quote .desktop basename
+     else:
+         #if it is a plain command only, ie Run(command), just exec
+         cmd=command
+@@ -258,7 +261,7 @@
+     # Use gtk-launch if available
+     elif which('gtk-launch'):
+         desktopentrybase=os.path.basename(desktopentrypath)
+-        cmd='gtk-launch '+desktopentrybase 
++        cmd='gtk-launch '+shlex.quote(desktopentrybase)   # SEC-002: quote .desktop basename
+     else:
+         #if gtk-launch is not on system, use command that was attempted to extract from desktopentry file
+         cmd=command
+--- a/legacy/cde/scripts/ColorFun.py
++++ b/legacy/cde/scripts/ColorFun.py
+@@ -6,6 +6,7 @@
+ import os,sys
+ from PyQt5 import QtGui, QtCore, QtWidgets
+ import re
++import shlex
+ import Globals
+ import platform_utils
+ from JosQPainter import JosQPainter
+@@ -249,8 +250,8 @@
+         if Globals.convertversion>6:
+             threshold=20
+ 
+-        infile=iconsmall
+-        outfile=fullname
++        infile=shlex.quote(iconsmall)   # SEC-003: quote paths before the shell=True convert pipeline
++        outfile=shlex.quote(fullname)   # SEC-003: outfile derives from the untrusted icon basename
+         black='black'
+         white='white'
+         sharpen="""  -sharpen 0x1.5""".format(**locals())
+--- a/legacy/cde/scripts/ColorDialog.py
++++ b/legacy/cde/scripts/ColorDialog.py
+@@ -166,7 +166,7 @@
+         #DIT WERKT NIET MET DEZE2, WAAROM?
+         #execWSysLibsNonBlckStdOE(sys.argv[0])
+         #execWSysLibNonBlock(sys.argv[0])
+-        subprocess.Popen(sys.argv[0], shell=True, universal_newlines=True)
++        subprocess.Popen([sys.argv[0]], shell=False, universal_newlines=True)   # SEC-005: no shell for self-restart
+         os.kill(os.getpid(), signal.SIGINT)
+         sys.exit(0)
+ 
+--- a/legacy/cde/requirements.txt
++++ b/legacy/cde/requirements.txt
+@@ -15,7 +15,7 @@
+ 
+ # Image Processing
+ # Termux/proot: apt install python3-pil
+-Pillow>=8.0.0
++Pillow>=10.3.0
+ 
+ # Color Utilities (provides 'colors' module with hsv, hex)
+ # https://github.com/mattrobenolt/colors.py — latest PyPI version is 0.2.2

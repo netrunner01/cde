@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=VLC
+Exec=vlc %U
+Icon=vlc
+Categories=AudioVideo;Player;

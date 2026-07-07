@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Geany
+Exec=geany %F
+Icon=geany
+Categories=Utility;TextEditor;Development;IDE;

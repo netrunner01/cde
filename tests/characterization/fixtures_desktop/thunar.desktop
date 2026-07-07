@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Thunar
+Exec=thunar %F
+Icon=thunar
+Categories=System;Utility;FileManager;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=LibreOffice Calc
+Exec=localc %U
+Icon=libreoffice-calc
+Categories=Office;Spreadsheet;

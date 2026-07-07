@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PulseAudio Volume
+Exec=pavucontrol
+Icon=pavucontrol
+Categories=AudioVideo;Mixer;

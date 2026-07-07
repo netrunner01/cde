@@ -1,0 +1,25 @@
+{
+  "allapps": "Office\n<CORPUS>/libreoffice-calc.desktop\nDevelopment\n<CORPUS>/geany.desktop\nGraphics\n<CORPUS>/gimp.desktop\nInternet\n<CORPUS>/firefox.desktop\nSystem\n<CORPUS>/thunar.desktop\n<CORPUS>/xterm.desktop\nMultimedia\n<CORPUS>/pavucontrol.desktop\n<CORPUS>/vlc.desktop\nUtilities\n<CORPUS>/geany.desktop\n<CORPUS>/thunar.desktop\nMixer\n<CORPUS>/pavucontrol.desktop\nFileManager\n<CORPUS>/thunar.desktop\nTerminalEmulator\n<CORPUS>/xterm.desktop\n",
+  "drawers": {
+    "Development": "<CORPUS>/geany.desktop\n",
+    "FileManager": "<CORPUS>/thunar.desktop\n",
+    "Graphics": "<CORPUS>/gimp.desktop\n",
+    "Internet": "<CORPUS>/firefox.desktop\n",
+    "Mixer": "<CORPUS>/pavucontrol.desktop\n",
+    "Multimedia": "<CORPUS>/vlc.desktop\n<CORPUS>/pavucontrol.desktop\n",
+    "Office": "<CORPUS>/libreoffice-calc.desktop\n",
+    "System": "<CORPUS>/xterm.desktop\n<CORPUS>/thunar.desktop\n",
+    "TerminalEmulator": "<CORPUS>/xterm.desktop\n",
+    "Utilities": "<CORPUS>/thunar.desktop\n<CORPUS>/geany.desktop\n"
+  },
+  "layout": "clock NOAPP NODRAWER\ndate NOAPP Office\nlauncher ~/.local/share/applications/cdemotif-file-manager.desktop FileManager\nlauncher <CORPUS>/xterm.desktop TerminalEmulator\nlauncher <CORPUS>/firefox.desktop Internet\nworkspacebuttons NOAPP NODRAWER\nlauncher ~/.local/share/applications/cdemotif-printer.desktop System\nlauncher ~/.local/share/applications/cdemotif-settings.desktop DesktopSettings\nlauncher ~/.local/share/applications/cdemotif-appfinder.desktop Utilities\nlauncher ~/.local/share/applications/cdemotif-help.desktop Documentation\nlauncher <CORPUS>/pavucontrol.desktop Multimedia\n",
+  "meta": {
+    "captured_on": "Windows-11-10.0.26100-SP0",
+    "corpus": "tests/characterization/fixtures_desktop (8 synthetic .desktop)",
+    "legacy_commit": "d71f342c32db8bd5bc615c32ef510f9ab1aa3fc3",
+    "nitems": 12,
+    "note": "Catalog + drawer ordering pinned via synthetic corpus. Calendar/DE detection resolve to NOAPP/None here (tools absent) \u2014 not characterized live.",
+    "purpose": "Phase 1 legacy golden master for drawer/layout generation",
+    "python": "3.14.3"
+  }
+}

@@ -1,0 +1,10 @@
+flowchart TD
+  %% A user launches an app from the panel (Desktop user)
+  %% Someone clicks a launcher button on the CDE front panel and the chosen application starts.
+  S0["1. Panel starts and builds its buttons<br/><i>startpanel, cdepanel</i>"]
+  S1["2. Button resolves which app and icon it represents<br/><i>PicButtonCommand, DefaultApps</i>"]
+  S0 --> S1
+  S2["3. Icon is found and colorized for the Motif look<br/><i>ColorFun, ds:cache</i>"]
+  S1 --> S2
+  S3["4. Click spawns the application<br/><i>PicButtonCommand, WorkspaceFuncs</i>"]
+  S2 --> S3

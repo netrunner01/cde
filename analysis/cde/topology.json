@@ -1,0 +1,1353 @@
+{
+  "system": "cde (CDE 1.5.2 - X11 Linux desktop panel)",
+  "root": {
+    "id": "sys",
+    "name": "cde",
+    "kind": "system",
+    "children": [
+      {
+        "id": "dom:SHELL",
+        "name": "Shell / Panel Core",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "cdepanel",
+            "name": "cdepanel",
+            "kind": "module",
+            "language": "python",
+            "loc": 2013,
+            "file": "scripts/cdepanel.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:WIDGETS",
+        "name": "Panel Widgets",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "Drawer",
+            "name": "Drawer",
+            "kind": "module",
+            "language": "python",
+            "loc": 548,
+            "file": "scripts/Drawer.py"
+          },
+          {
+            "id": "JosQPainter",
+            "name": "JosQPainter",
+            "kind": "module",
+            "language": "python",
+            "loc": 72,
+            "file": "scripts/JosQPainter.py"
+          },
+          {
+            "id": "PicButton",
+            "name": "PicButton",
+            "kind": "module",
+            "language": "python",
+            "loc": 159,
+            "file": "scripts/PicButton.py"
+          },
+          {
+            "id": "PicButtonCommand",
+            "name": "PicButtonCommand",
+            "kind": "module",
+            "language": "python",
+            "loc": 532,
+            "file": "scripts/PicButtonCommand.py"
+          },
+          {
+            "id": "PicButtonToggle",
+            "name": "PicButtonToggle",
+            "kind": "module",
+            "language": "python",
+            "loc": 94,
+            "file": "scripts/PicButtonToggle.py"
+          },
+          {
+            "id": "SpritesResourcex",
+            "name": "SpritesResourcex",
+            "kind": "module",
+            "language": "python",
+            "loc": 86,
+            "file": "scripts/SpritesResourcex.py"
+          },
+          {
+            "id": "VBox",
+            "name": "VBox",
+            "kind": "module",
+            "language": "python",
+            "loc": 86,
+            "file": "scripts/VBox.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:WM",
+        "name": "Workspace & Window Mgmt",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "WorkspaceFuncs",
+            "name": "WorkspaceFuncs",
+            "kind": "module",
+            "language": "python",
+            "loc": 547,
+            "file": "scripts/WorkspaceFuncs.py"
+          },
+          {
+            "id": "ewmh",
+            "name": "ewmh",
+            "kind": "module",
+            "language": "python",
+            "loc": 493,
+            "file": "scripts/ewmh/ewmh.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:CONFIG",
+        "name": "Config & Layout Gen",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "DefaultApps",
+            "name": "DefaultApps",
+            "kind": "module",
+            "language": "python",
+            "loc": 1114,
+            "file": "scripts/DefaultApps.py"
+          },
+          {
+            "id": "GenDefaultDrawersAndLayout",
+            "name": "GenDefaultDrawersAndLayout",
+            "kind": "module",
+            "language": "python",
+            "loc": 596,
+            "file": "scripts/GenDefaultDrawersAndLayout.py"
+          },
+          {
+            "id": "Opts",
+            "name": "Opts",
+            "kind": "module",
+            "language": "python",
+            "loc": 77,
+            "file": "scripts/Opts.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:IMAGE",
+        "name": "Icon & Image Processing",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "ColorFun",
+            "name": "ColorFun",
+            "kind": "module",
+            "language": "python",
+            "loc": 791,
+            "file": "scripts/ColorFun.py"
+          },
+          {
+            "id": "cstringio_error_prevention",
+            "name": "cstringio_error_prevention",
+            "kind": "module",
+            "language": "python",
+            "loc": 160,
+            "file": "scripts/cstringio_error_prevention.py"
+          },
+          {
+            "id": "image_compatibility_layer",
+            "name": "image_compatibility_layer",
+            "kind": "module",
+            "language": "python",
+            "loc": 191,
+            "file": "scripts/image_compatibility_layer.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:COLOR",
+        "name": "Palette & Prefs UI",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "ColorDialog",
+            "name": "ColorDialog",
+            "kind": "module",
+            "language": "python",
+            "loc": 576,
+            "file": "scripts/ColorDialog.py"
+          },
+          {
+            "id": "HelpDialog",
+            "name": "HelpDialog",
+            "kind": "module",
+            "language": "python",
+            "loc": 154,
+            "file": "scripts/HelpDialog.py"
+          },
+          {
+            "id": "MotifColors",
+            "name": "MotifColors",
+            "kind": "module",
+            "language": "python",
+            "loc": 360,
+            "file": "scripts/MotifColors.py"
+          },
+          {
+            "id": "ui_ColorDialog",
+            "name": "ui_ColorDialog",
+            "kind": "module",
+            "language": "python",
+            "loc": 407,
+            "file": "scripts/ui_ColorDialog.py"
+          },
+          {
+            "id": "ui_Help",
+            "name": "ui_Help",
+            "kind": "module",
+            "language": "python",
+            "loc": 46,
+            "file": "scripts/ui_Help.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:THEME",
+        "name": "Theming Engine",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "BaseTheme",
+            "name": "BaseTheme",
+            "kind": "module",
+            "language": "python",
+            "loc": 136,
+            "file": "scripts/BaseTheme.py"
+          },
+          {
+            "id": "DesktopEnvironment",
+            "name": "DesktopEnvironment",
+            "kind": "module",
+            "language": "python",
+            "loc": 123,
+            "file": "scripts/DesktopEnvironment.py"
+          },
+          {
+            "id": "LxqtUtils",
+            "name": "LxqtUtils",
+            "kind": "module",
+            "language": "python",
+            "loc": 257,
+            "file": "scripts/LxqtUtils.py"
+          },
+          {
+            "id": "OpenboxTheme",
+            "name": "OpenboxTheme",
+            "kind": "module",
+            "language": "python",
+            "loc": 533,
+            "file": "scripts/OpenboxTheme.py"
+          },
+          {
+            "id": "SpritesGtk2",
+            "name": "SpritesGtk2",
+            "kind": "module",
+            "language": "python",
+            "loc": 74,
+            "file": "scripts/SpritesGtk2.py"
+          },
+          {
+            "id": "SpritesGtk4",
+            "name": "SpritesGtk4",
+            "kind": "module",
+            "language": "python",
+            "loc": 77,
+            "file": "scripts/SpritesGtk4.py"
+          },
+          {
+            "id": "Theme",
+            "name": "Theme",
+            "kind": "module",
+            "language": "python",
+            "loc": 113,
+            "file": "scripts/Theme.py"
+          },
+          {
+            "id": "ThemeBackdrops",
+            "name": "ThemeBackdrops",
+            "kind": "module",
+            "language": "python",
+            "loc": 292,
+            "file": "scripts/ThemeBackdrops.py"
+          },
+          {
+            "id": "ThemeConstants",
+            "name": "ThemeConstants",
+            "kind": "module",
+            "language": "python",
+            "loc": 39,
+            "file": "scripts/ThemeConstants.py"
+          },
+          {
+            "id": "ThemeGtk",
+            "name": "ThemeGtk",
+            "kind": "module",
+            "language": "python",
+            "loc": 375,
+            "file": "scripts/ThemeGtk.py"
+          },
+          {
+            "id": "ThemeLxqt",
+            "name": "ThemeLxqt",
+            "kind": "module",
+            "language": "python",
+            "loc": 548,
+            "file": "scripts/ThemeLxqt.py"
+          },
+          {
+            "id": "ThemeXfce",
+            "name": "ThemeXfce",
+            "kind": "module",
+            "language": "python",
+            "loc": 323,
+            "file": "scripts/ThemeXfce.py"
+          },
+          {
+            "id": "XfceDecor",
+            "name": "XfceDecor",
+            "kind": "module",
+            "language": "python",
+            "loc": 496,
+            "file": "scripts/XfceDecor.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:CORE",
+        "name": "Shared State & Utils",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "Globals",
+            "name": "Globals",
+            "kind": "module",
+            "language": "python",
+            "loc": 27,
+            "file": "scripts/Globals.py"
+          },
+          {
+            "id": "MiscFun",
+            "name": "MiscFun",
+            "kind": "module",
+            "language": "python",
+            "loc": 84,
+            "file": "scripts/MiscFun.py"
+          },
+          {
+            "id": "platform_utils",
+            "name": "platform_utils",
+            "kind": "module",
+            "language": "python",
+            "loc": 101,
+            "file": "scripts/platform_utils.py"
+          }
+        ]
+      },
+      {
+        "id": "dom:INSTALL",
+        "name": "Install / Launchers",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "install",
+            "name": "install",
+            "kind": "module",
+            "language": "python",
+            "loc": 353,
+            "file": "install.py"
+          },
+          {
+            "id": "startpanel",
+            "name": "startpanel",
+            "kind": "job",
+            "language": "bash",
+            "loc": 0,
+            "file": "startpanel"
+          },
+          {
+            "id": "switchtheme",
+            "name": "switchtheme",
+            "kind": "job",
+            "language": "bash",
+            "loc": 0,
+            "file": "switchtheme"
+          }
+        ]
+      },
+      {
+        "id": "dom:data",
+        "name": "Data stores",
+        "kind": "domain",
+        "children": [
+          {
+            "id": "ds:config",
+            "name": "config",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:layout",
+            "name": "layout",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:drawers",
+            "name": "drawers",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:palettes",
+            "name": "palettes",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:cache",
+            "name": "icon-cache",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:backdrops",
+            "name": "backdrops",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:desktop",
+            "name": "desktop-entries",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:gtktheme",
+            "name": "gtk-theme-output",
+            "kind": "datastore"
+          },
+          {
+            "id": "ds:wmtheme",
+            "name": "wm-theme-output",
+            "kind": "datastore"
+          }
+        ]
+      }
+    ]
+  },
+  "edges": [
+    {
+      "source": "cdepanel",
+      "target": "platform_utils",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "JosQPainter",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ColorFun",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "Opts",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "PicButton",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "PicButtonCommand",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "PicButtonToggle",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "VBox",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "Drawer",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ColorDialog",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "HelpDialog",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "MotifColors",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "SpritesResourcex",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ThemeGtk",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "Theme",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "GenDefaultDrawersAndLayout",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ewmh",
+      "kind": "call"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ui_ColorDialog",
+      "kind": "call"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "ColorFun",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "ColorFun",
+      "target": "platform_utils",
+      "kind": "call"
+    },
+    {
+      "source": "ColorFun",
+      "target": "JosQPainter",
+      "kind": "call"
+    },
+    {
+      "source": "ColorFun",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "DesktopEnvironment",
+      "target": "ThemeXfce",
+      "kind": "call"
+    },
+    {
+      "source": "DesktopEnvironment",
+      "target": "ThemeLxqt",
+      "kind": "call"
+    },
+    {
+      "source": "Drawer",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "Drawer",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "Drawer",
+      "target": "ColorFun",
+      "kind": "call"
+    },
+    {
+      "source": "Drawer",
+      "target": "PicButtonCommand",
+      "kind": "call"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "platform_utils",
+      "kind": "call"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "DefaultApps",
+      "kind": "call"
+    },
+    {
+      "source": "Globals",
+      "target": "ColorFun",
+      "kind": "call"
+    },
+    {
+      "source": "HelpDialog",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "HelpDialog",
+      "target": "ui_Help",
+      "kind": "call"
+    },
+    {
+      "source": "HelpDialog",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "HelpDialog",
+      "target": "ColorDialog",
+      "kind": "call"
+    },
+    {
+      "source": "MotifColors",
+      "target": "SpritesGtk2",
+      "kind": "call"
+    },
+    {
+      "source": "MotifColors",
+      "target": "XfceDecor",
+      "kind": "call"
+    },
+    {
+      "source": "MotifColors",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "OpenboxTheme",
+      "target": "ThemeConstants",
+      "kind": "call"
+    },
+    {
+      "source": "Opts",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "Opts",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "PicButton",
+      "target": "JosQPainter",
+      "kind": "call"
+    },
+    {
+      "source": "PicButton",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "PicButton",
+      "target": "Opts",
+      "kind": "call"
+    },
+    {
+      "source": "PicButton",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "PicButton",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "JosQPainter",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "ColorFun",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "DefaultApps",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonToggle",
+      "target": "PicButton",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonToggle",
+      "target": "JosQPainter",
+      "kind": "call"
+    },
+    {
+      "source": "PicButtonToggle",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "Theme",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "Theme",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "Theme",
+      "target": "MotifColors",
+      "kind": "call"
+    },
+    {
+      "source": "Theme",
+      "target": "DesktopEnvironment",
+      "kind": "call"
+    },
+    {
+      "source": "Theme",
+      "target": "ThemeXfce",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeBackdrops",
+      "target": "MotifColors",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeBackdrops",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeBackdrops",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "SpritesGtk2",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "SpritesGtk4",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "XfceDecor",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "MotifColors",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeLxqt",
+      "target": "BaseTheme",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeLxqt",
+      "target": "ThemeConstants",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeLxqt",
+      "target": "LxqtUtils",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeLxqt",
+      "target": "OpenboxTheme",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "BaseTheme",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "XfceDecor",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ThemeBackdrops",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ThemeGtk",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "WorkspaceFuncs",
+      "kind": "call"
+    },
+    {
+      "source": "VBox",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "VBox",
+      "target": "PicButton",
+      "kind": "call"
+    },
+    {
+      "source": "WorkspaceFuncs",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "WorkspaceFuncs",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "WorkspaceFuncs",
+      "target": "ewmh",
+      "kind": "call"
+    },
+    {
+      "source": "XfceDecor",
+      "target": "MiscFun",
+      "kind": "call"
+    },
+    {
+      "source": "XfceDecor",
+      "target": "Globals",
+      "kind": "call"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:config",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:layout",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:drawers",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:cache",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:backdrops",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "cdepanel",
+      "target": "ds:gtktheme",
+      "kind": "read"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ds:config",
+      "kind": "read"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ds:palettes",
+      "kind": "write"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ds:cache",
+      "kind": "write"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ds:backdrops",
+      "kind": "read"
+    },
+    {
+      "source": "ColorDialog",
+      "target": "ds:gtktheme",
+      "kind": "read"
+    },
+    {
+      "source": "ColorFun",
+      "target": "ds:drawers",
+      "kind": "read"
+    },
+    {
+      "source": "ColorFun",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "ColorFun",
+      "target": "ds:cache",
+      "kind": "write"
+    },
+    {
+      "source": "DefaultApps",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "Drawer",
+      "target": "ds:drawers",
+      "kind": "read"
+    },
+    {
+      "source": "Drawer",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "ds:layout",
+      "kind": "write"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "ds:drawers",
+      "kind": "write"
+    },
+    {
+      "source": "GenDefaultDrawersAndLayout",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "Globals",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "MotifColors",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "MotifColors",
+      "target": "ds:gtktheme",
+      "kind": "read"
+    },
+    {
+      "source": "OpenboxTheme",
+      "target": "ds:config",
+      "kind": "read"
+    },
+    {
+      "source": "OpenboxTheme",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "Opts",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "PicButton",
+      "target": "ds:config",
+      "kind": "read"
+    },
+    {
+      "source": "PicButton",
+      "target": "ds:drawers",
+      "kind": "read"
+    },
+    {
+      "source": "PicButton",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "PicButtonCommand",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "platform_utils",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "SpritesGtk2",
+      "target": "ds:gtktheme",
+      "kind": "read"
+    },
+    {
+      "source": "SpritesGtk4",
+      "target": "ds:gtktheme",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeBackdrops",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeBackdrops",
+      "target": "ds:backdrops",
+      "kind": "write"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeGtk",
+      "target": "ds:gtktheme",
+      "kind": "write"
+    },
+    {
+      "source": "ThemeLxqt",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ds:backdrops",
+      "kind": "read"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ds:gtktheme",
+      "kind": "write"
+    },
+    {
+      "source": "ThemeXfce",
+      "target": "ds:wmtheme",
+      "kind": "write"
+    },
+    {
+      "source": "ui_ColorDialog",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "ui_ColorDialog",
+      "target": "ds:backdrops",
+      "kind": "read"
+    },
+    {
+      "source": "WorkspaceFuncs",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "XfceDecor",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "XfceDecor",
+      "target": "ds:wmtheme",
+      "kind": "write"
+    },
+    {
+      "source": "install",
+      "target": "ds:config",
+      "kind": "write"
+    },
+    {
+      "source": "install",
+      "target": "ds:palettes",
+      "kind": "read"
+    },
+    {
+      "source": "install",
+      "target": "ds:backdrops",
+      "kind": "read"
+    },
+    {
+      "source": "install",
+      "target": "ds:desktop",
+      "kind": "read"
+    },
+    {
+      "source": "install",
+      "target": "ds:gtktheme",
+      "kind": "write"
+    },
+    {
+      "source": "install",
+      "target": "ds:wmtheme",
+      "kind": "read"
+    },
+    {
+      "source": "startpanel",
+      "target": "cdepanel",
+      "kind": "dispatch"
+    },
+    {
+      "source": "switchtheme",
+      "target": "Theme",
+      "kind": "dispatch"
+    },
+    {
+      "source": "switchtheme",
+      "target": "MotifColors",
+      "kind": "dispatch"
+    }
+  ],
+  "entryPoints": [
+    "startpanel",
+    "switchtheme",
+    "cdepanel",
+    "install"
+  ],
+  "deadEnds": [
+    "cstringio_error_prevention",
+    "image_compatibility_layer"
+  ],
+  "observations": [
+    "CORE/Globals is a shared-state hub imported by nearly every domain; combined with the Globals<->ColorFun circular import it is the highest-coupling single point in the system.",
+    "SHELL/cdepanel is a god-module (2,013 physical LOC): it is the sole runtime entry and fans out to all 8 other domains, so it concentrates change-risk.",
+    "CORE/MiscFun's three shell-exec wrappers are called from most domains \u2014 a single choke point that is simultaneously the top security finding (CWE-78 command injection).",
+    "COLOR<->THEME form a cycle via MotifColors (parses .dp palettes) which THEME imports back; MotifColors straddles both domains and is a service-extraction candidate.",
+    "The gtk-theme-output and config stores have many writers (Theme*, Gen*, Opts, install) \u2014 any format drift there ripples across the theming engine.",
+    "IMAGE/cstringio_error_prevention and IMAGE/image_compatibility_layer are imported by nothing (genuine dead ends) \u2014 Python-2-era shims with no effect on 3.x.",
+    "Unresolved dynamic edges NOT drawn: cdepanel/WorkspaceFuncs launch EXTERNAL apps via subprocess Run() (targets are user .desktop commands, not our modules), and DesktopEnvironment picks Xfce-vs-LXQt theming at runtime - both are behavior, not import edges.",
+    "17 modules carry a standalone `if __name__==\"__main__\"` block; these are self-test/demo harnesses, not system entry points, so they are excluded from entryPoints."
+  ],
+  "flows": [
+    {
+      "name": "A user launches an app from the panel",
+      "persona": "Desktop user",
+      "description": "Someone clicks a launcher button on the CDE front panel and the chosen application starts.",
+      "steps": [
+        {
+          "label": "Panel starts and builds its buttons",
+          "nodes": [
+            "startpanel",
+            "cdepanel"
+          ]
+        },
+        {
+          "label": "Button resolves which app and icon it represents",
+          "nodes": [
+            "PicButtonCommand",
+            "DefaultApps"
+          ]
+        },
+        {
+          "label": "Icon is found and colorized for the Motif look",
+          "nodes": [
+            "ColorFun",
+            "ds:cache"
+          ]
+        },
+        {
+          "label": "Click spawns the application",
+          "nodes": [
+            "PicButtonCommand",
+            "WorkspaceFuncs"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A user customizes the color scheme",
+      "persona": "Desktop user / tinkerer",
+      "description": "Someone opens the CDE color palette editor, tweaks a palette, and the desktop theme regenerates to match.",
+      "steps": [
+        {
+          "label": "Open the color palette editor",
+          "nodes": [
+            "cdepanel",
+            "ColorDialog"
+          ]
+        },
+        {
+          "label": "Load and edit a Motif palette",
+          "nodes": [
+            "MotifColors",
+            "ds:palettes"
+          ]
+        },
+        {
+          "label": "Regenerate GTK + window-manager themes",
+          "nodes": [
+            "Theme",
+            "ThemeXfce",
+            "ds:gtktheme",
+            "ds:wmtheme"
+          ]
+        },
+        {
+          "label": "Save the new palette and cache",
+          "nodes": [
+            "ColorDialog",
+            "ds:cache"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A user manages windows and workspaces",
+      "persona": "Desktop user",
+      "description": "Someone switches virtual desktops and raises windows using the panel's workspace controls.",
+      "steps": [
+        {
+          "label": "Toggle a workspace on the panel",
+          "nodes": [
+            "PicButtonToggle",
+            "cdepanel"
+          ]
+        },
+        {
+          "label": "Query and switch the virtual desktop",
+          "nodes": [
+            "WorkspaceFuncs",
+            "ewmh"
+          ]
+        },
+        {
+          "label": "Track the running window list",
+          "nodes": [
+            "cdepanel",
+            "WorkspaceFuncs"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A tinkerer installs and generates the theme",
+      "persona": "Installer / tinkerer",
+      "description": "Someone sets up the panel on a fresh X11 Linux desktop and generates the CDE theme files.",
+      "steps": [
+        {
+          "label": "Run the installer",
+          "nodes": [
+            "install"
+          ]
+        },
+        {
+          "label": "Generate default drawers and layout",
+          "nodes": [
+            "GenDefaultDrawersAndLayout",
+            "ds:layout",
+            "ds:drawers"
+          ]
+        },
+        {
+          "label": "Build GTK/Xfce theme output",
+          "nodes": [
+            "switchtheme",
+            "Theme",
+            "ds:gtktheme"
+          ]
+        }
+      ]
+    }
+  ]
+}

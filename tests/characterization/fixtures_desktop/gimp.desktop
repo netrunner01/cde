@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=GIMP
+Exec=gimp %U
+Icon=gimp
+Categories=Graphics;RasterGraphics;

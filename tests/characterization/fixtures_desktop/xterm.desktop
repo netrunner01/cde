@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=XTerm
+Exec=xterm
+Icon=xterm
+Categories=System;TerminalEmulator;
