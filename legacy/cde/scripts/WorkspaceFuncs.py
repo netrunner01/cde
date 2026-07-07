@@ -199,16 +199,16 @@ def Run(command,desktopentrypath=None):
         #xdg-open doesnt work consistently on all systems. Sometimes it just opens the .desktop file
         #in a text editor. So use gtk-launch for now. But this doesnt accept the full path
         desktopentrybase=os.path.basename(desktopentrypath)
-        cmd='gtk-launch '+shlex.quote(desktopentrybase)   # SEC-002: quote .desktop basename
+        cmd=['gtk-launch', desktopentrybase]   # argv, shell=False
     else:
-        #if it is a plain command only, ie Run(command), just exec
-        cmd=command
+        #if it is a plain command only, ie Run(command), just exec (tokenize, no shell)
+        cmd=shlex.split(command) if command else []
 
     if cmd:
         p=None
         try:
-            print('TRYING TO RUN "'+str(cmd)+'"')
-            p = execWSysLibNonBlock(cmd)
+            print('TRYING TO RUN "'+' '.join(cmd)+'"')
+            p = run_bg(cmd)
         except OSError as e:
             print("Execution failed:", e, file=sys.stderr)
 
@@ -261,22 +261,22 @@ def RunDesktopEntry(desktopentrypath):
     # Use gtk-launch if available
     elif which('gtk-launch'):
         desktopentrybase=os.path.basename(desktopentrypath)
-        cmd='gtk-launch '+shlex.quote(desktopentrybase)   # SEC-002: quote .desktop basename
+        cmd=['gtk-launch', desktopentrybase]   # argv, shell=False
     else:
-        #if gtk-launch is not on system, use command that was attempted to extract from desktopentry file
-        cmd=command
-    
+        #if gtk-launch is not on system, use command extracted from desktopentry (tokenize, no shell)
+        cmd=shlex.split(command) if command else []
+
     p=None
     try:
-        print('TRYING TO RUN "'+str(cmd)+'"')
-        p = execWSysLibNonBlock(cmd)
+        print('TRYING TO RUN "'+' '.join(cmd)+'"')
+        p = run_bg(cmd)
     except OSError as e:
         print("Execution failed:", e, file=sys.stderr)
         # If the command failed and we're trying to run Orage, try the system default calendar'
-        if 'orage' in cmd.lower():
+        if 'orage' in ' '.join(cmd).lower():
             try:
                 print("Falling back to system default calendar application")
-                p = execWSysLibNonBlock('xdg-open "calendar:"')
+                p = run_bg(['xdg-open', 'calendar:'])
             except OSError as e2:
                 print("Also failed to open system calendar:", e2, file=sys.stderr)
     if p:

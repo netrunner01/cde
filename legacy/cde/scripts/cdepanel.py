@@ -1882,9 +1882,8 @@ def showErrorMessageBox (messages):
 Globals.ld_library_path="/lib:/lib64:/usr"
 #hiery
 def cmdExists(cmd):
-    #test with --version appnded so that if cmd exists and works, stdout is nonzero #and stderr is ''
-    testcmd=cmd+' --version'
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(testcmd)
+    #test with --version appended so that if cmd exists and works, stdout is nonzero #and stderr is ''
+    (stdout,stderr)=run_capture_oe([cmd, '--version'])
     if stdout:
         #sometimes there is some stderr info but not relevant so test for stdout first and if present, continue
         #.strip to remove newline because arguments have to be appended later
@@ -1894,7 +1893,7 @@ def cmdExists(cmd):
 
 def convertVersion():
     try:
-        (stdout,stderr)=execWSysLibsNonBlckStdOE('convert --version')
+        (stdout,stderr)=run_capture_oe(['convert', '--version'])
         # Look for version in various possible formats
         match = re.search(r'Version:?\s*(\d+)', stdout) or \
                 re.search(r'ImageMagick[^\d]*(\d+)', stdout) or \

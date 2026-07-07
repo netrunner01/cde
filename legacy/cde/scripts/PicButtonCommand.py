@@ -196,11 +196,8 @@ class PicButtonCommandLauncher1(PicButtonCommand):
         if re.match('.*pavucontrol.*',self.desktopentrypath):
             if event.angleDelta().y()<=0:dv="-5"
             else:dv="+5"
-            cmd="""
-            pactl -- set-sink-volume 0 {dv}%
-            pactl -- set-sink-volume 1 {dv}%
-            """.format(**locals())
-            execWSysLibsStdO(cmd)
+            run_capture(['pactl', '--', 'set-sink-volume', '0', dv + '%'])
+            run_capture(['pactl', '--', 'set-sink-volume', '1', dv + '%'])
         else:
             Globals.cdepanel.wheelEvent(event)
 

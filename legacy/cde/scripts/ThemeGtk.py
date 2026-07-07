@@ -257,10 +257,7 @@ def updateThemeImages(opts):
 
 
 def init():
-    cmd="""
-    xfconf-query -c xsettings -p /Net/ThemeName -s "cdetheme"
-    """
-    execWSysLibNonBlock(cmd)
+    run_bg(['xfconf-query', '-c', 'xsettings', '-p', '/Net/ThemeName', '-s', 'cdetheme'])
 
 
 #GENGTKRC4 CSS #######################################################
