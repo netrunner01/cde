@@ -28,13 +28,16 @@ class ColorPicker(QtWidgets.QColorDialog):
     def __init__(self, bgcol,parent=None):
         super(ColorPicker, self).__init__(bgcol,parent)
         self.show()
-        #maybe use this later instead of direct fun call (but is slower apparently)
-        self.connect(self,QtCore.SIGNAL('mouseReleased'),self.testFun)
-    def testFun(self):
-        print('blabla use later')
+        # Phase 3: removed dead PyQt4 signal scaffolding that crashed the picker
+        # on open. The old __init__ called
+        #   self.connect(self, QtCore.SIGNAL('mouseReleased'), self.testFun)
+        # but QObject.connect / QtCore.SIGNAL / self.emit were removed in PyQt5,
+        # so constructing ColorPicker raised AttributeError before the dialog
+        # ever showed. The custom 'mouseReleased' signal only drove a placeholder
+        # print; live colour updates are wired via currentColorChanged at the
+        # call site, so nothing of value is lost.
     def mouseReleaseEvent(self,event):
-        self.emit(QtCore.SIGNAL('mouseReleased'))
-        #self.parent().colorPickerMouseReleased(event)
+        #self.parent().colorPickerMouseReleased(event)  # future: notify parent live
         super(ColorPicker, self).mouseReleaseEvent(event)
 
 class ColorDialog(QtWidgets.QDialog, ui_ColorDialog.Ui_Dialog):
