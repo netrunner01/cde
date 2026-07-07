@@ -149,23 +149,19 @@ def get_home_dir():
 #and removes 'dummypid' from blnkerlist
 def findPidAddToBlinkerList(command):
     #if command=='google-chrome-stable':command='chrome'#hmm doesnt seem tow ork try some other time
-    # SEC-001: shell-quote the .desktop-derived command so metacharacters
-    # cannot inject into the ps|grep pipeline run under shell=True.
-    cmd="""
-    ps --sort=start_time uxa|grep {command}
-    """.format(command=shlex.quote(command))
-    #output=subprocess.check_output(cmd, shell=True, universal_newlines=True)
-    output=execWSysLibsStdO(cmd)
-    lines=output.splitlines()
-    if len(lines)==2:
+    # Phase 2: run `ps` without a shell and filter in Python — was `ps|grep`
+    # under shell=True (SEC-001). Substring match => no shell/regex injection.
+    output=run_capture(['ps', '--sort=start_time', 'uxa'])
+    lines=[l for l in output.splitlines() if command in l]
+    if not lines:
         print('findPidAddToBlinkerList no worke leave for now')
         #google-chrome-stable couples to some other process or somehting or it is just
         #a script that launches another executable. So leave for now. Maybe add a list of
         #other options here to try and find the correct one eg for google-chrome-stable look for 'chrome'
     else:
-        #output contains newest occurrences of command in ps on the bottom. But last 2 occurrences are
-        #the ps command itself and the grep ! So third from last is the command we are looking for.
-        line=lines[-3]
+        #ps is sorted by start_time ascending, so the newest match is the last line.
+        #(No ps/grep pipeline processes to skip anymore, unlike the old shell version.)
+        line=lines[-1]
         words=line.split()
         pidIHope=int(words[1])#should be int  for updateBlinkerList
         Globals.blinkerList.append(pidIHope)

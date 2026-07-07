@@ -18,6 +18,22 @@ from MiscFun import *
 from xdg import IconTheme
 from xdg import DesktopEntry
 
+
+def _find_name_prefix(directory, prefix):
+    """Phase 2: pure-Python replacement for `find {directory} -name "{prefix}*"`.
+    Returns full paths (recursive) whose basename starts with `prefix`. Because
+    `prefix` (which can come from an untrusted .desktop Icon= value) never
+    reaches a shell, this closes the CWE-78 icon-injection sink (SEC-004)."""
+    matches = []
+    try:
+        for root, _dirs, files in os.walk(directory):
+            for fn in files:
+                if fn.startswith(prefix):
+                    matches.append(os.path.join(root, fn))
+    except OSError:
+        pass
+    return matches
+
 #create text icon the size of baseimage=QPixmap, save to destination file
 def textIconSameSizeAsFile(baseimage,destinationfile,text):
     painter = JosQPainter(baseimage)
@@ -250,7 +266,7 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
         if Globals.convertversion>6:
             threshold=20
 
-        infile=shlex.quote(iconsmall)   # SEC-003: quote paths before the shell=True convert pipeline
+        infile=shlex.quote(iconsmall)   # quote so shlex.split re-tokenizes a spaced path as one arg (see loop below)
         outfile=shlex.quote(fullname)   # SEC-003: outfile derives from the untrusted icon basename
         black='black'
         white='white'
@@ -270,7 +286,7 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
         transparent=tmpdir+'/460.transparent.tmp.png'
         beveledic=tmpdir+'/470.beveledic.tmp.png'
         if Globals.convertversion>0:
-            cmd="""
+            script="""
             #resize to fit front panel at default size (then there is no scaling, so crisp)
             {convert} {infile} -resize {iconsize} {sharpen} {infileresized}
 
@@ -309,14 +325,20 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
             {convert} {beveledic} -gravity Center  {posterize} -composite {outfile}
 
             """.format(**locals())
+            #Phase 2: run each convert command shell=False. shlex.split reproduces
+            #the exact argv the shell built (quotes / fx expressions preserved)
+            #without a shell, so no metacharacter can be interpreted. Comment and
+            #blank lines are skipped, exactly as the shell ignored them.
+            for _line in script.splitlines():
+                _line=_line.strip()
+                if not _line or _line.startswith('#'):
+                    continue
+                (stdout,stderr)=run_capture_oe(shlex.split(_line))
+                print(stdout)
+                print(stderr)
         else:
             #if convert not on system just copy
-            cmd="""
-            cp {infile} {outfile}
-            """.format(**locals())
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        print(stdout)
-        print(stderr)
+            shutil.copyfile(infile, outfile)
         shutil.rmtree(tmpdir)
         return fullname
 
@@ -326,8 +348,7 @@ def copyToCache(filename,newfilename=None):
             basename=newfilename
         basenamenoext, file_extension = os.path.splitext(basename)
         fullname=os.path.normpath(os.path.join(Globals.cache,basenamenoext))+'.png'
-        cmd=("""cp {filename} {fullname} """.format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
+        shutil.copyfile(filename, fullname)
         return fullname
 
 
@@ -548,10 +569,8 @@ def findIconFromName1(name, default_icon=None):
 
     #look in my own xpm dir, these are not modified dither etc
     b = Globals.xpmdir
-    cmd = f'find "{b}" -name "{basenameext}*" -print'
-    (stdout, stderr) = execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l = stdout.splitlines()
+    l = _find_name_prefix(b, basenameext)
+    if l:
         #c = Globals.cache
         print(f'found icon {l[0]}')
         #cachediconwithpath = copyToCacheAndGenCdeIcon(l[0], f'{basename}.png')
@@ -566,10 +585,8 @@ def findIconFromName1(name, default_icon=None):
     for b in icondirs:
         #uitgaan van een grotere levert een beter resultaat voor kleine icon na omlaag schalen
         #cmd=("""find {b} -name "{basenameext}*" -print|grep -E '64|72|96|128|256|scalable'""".format(**locals()))
-        cmd=("""find {b} -name "{basenameext}*" -print|grep -E '96|128|256|scalable'""".format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        if stdout:
-            l=stdout.splitlines()
+        l=[m for m in _find_name_prefix(b,basenameext) if re.search(r'96|128|256|scalable', m)]
+        if l:
             #c=Globals.cache
             if os.path.isfile(l[0]):
                 print('found icon  '+l[0])
@@ -578,10 +595,8 @@ def findIconFromName1(name, default_icon=None):
         #put in on efunc, larger ones first
     print('Trying smaller one...')
     for b in icondirs:
-        cmd=("""find {b} -name "{basenameext}*" -print|grep -E '48|64'""".format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        if stdout:
-            l=stdout.splitlines()
+        l=[m for m in _find_name_prefix(b,basenameext) if re.search(r'48|64', m)]
+        if l:
             #c=Globals.cache
             if os.path.isfile(l[0]):
                 print('found icon  '+l[0])
@@ -602,10 +617,8 @@ def findIconFromName1(name, default_icon=None):
                     log_debug(f"Found icon in additional location: {found_path}")
                     return found_path
     print('looking in pixmap dir')
-    cmd=("""find {pixmapdir} -name "{basenameext}*" -print""".format(**locals()))
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l=stdout.splitlines()
+    l=_find_name_prefix(pixmapdir, basenameext)
+    if l:
         #c=Globals.cache
         if os.path.isfile(l[0]):
             print('found icon  '+l[0])
@@ -615,11 +628,11 @@ def findIconFromName1(name, default_icon=None):
     #search everything. maybe step through result with 'identify' later
     print('NOTHING... search the entire system now using locate...')
     if which('locate'):
-        for e in extensions: #here we need grep of extensions, because non img results are also in the 'locate' 
-            cmd=("""locate {basenameext}|grep icon|grep -i {e}""".format(**locals()))
-            (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-            if stdout:
-                l=stdout.splitlines()
+        for e in extensions: #here we need grep of extensions, because non img results are also in the 'locate'
+            #was: locate {basenameext}|grep icon|grep -i {e}  — argv locate + Python filter (no shell)
+            (stdout,stderr)=run_capture_oe(['locate', basenameext])
+            l=[x for x in stdout.splitlines() if 'icon' in x and e.lower() in x.lower()]
+            if l:
                 #c=Globals.cache
                 ####this search original eg 'xterm' couldnt be found, so maybe chooses 'xterm-color.png'
                 ####so for quick, make copy of that with name xterm in cache
@@ -634,10 +647,8 @@ def findIconFromName1(name, default_icon=None):
 
     highcontrastdir=os.path.join(platform_utils.get_system_share(), 'icons', 'HighContrast')
     print('looking in the eye wateringly ugly HighContrast directory, a last resort.')
-    cmd=("""find {highcontrastdir} -name "{basenameext}*" -print""".format(**locals()))
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l=stdout.splitlines()
+    l=_find_name_prefix(highcontrastdir, basenameext)
+    if l:
         #c=Globals.cache
         if os.path.isfile(l[0]):
             print('found icon  '+l[0])
@@ -705,10 +716,21 @@ def cacheIcons():
 
     drawerdir=Globals.drawerdir
     print(drawerdir)
-    cmd="""
-    grep desktop {drawerdir}/*
-    """.format(**locals())
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
+    #was: grep desktop {drawerdir}/*  — read the drawer files in Python and keep
+    #lines containing "desktop", in grep's "filename:line" format so the re.sub
+    #below still strips the filename prefix.
+    grepped=[]
+    for _f in sorted(glob(os.path.join(drawerdir,'*'))):
+        if not os.path.isfile(_f):
+            continue
+        try:
+            with open(_f,'r',encoding='utf-8',errors='replace') as _fh:
+                for _ln in _fh:
+                    if 'desktop' in _ln:
+                        grepped.append(_f+':'+_ln.rstrip('\n'))
+        except OSError:
+            pass
+    stdout='\n'.join(grepped)
 
     for desktopfile in stdout.splitlines():
         desktopfile=re.sub('^.*:',"",desktopfile)
