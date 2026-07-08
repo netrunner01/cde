@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-#VER 1.4
+#VER 1.5.2
 
 import signal
 import sys
@@ -1749,7 +1749,7 @@ def convertVersion():
         return 7  # Default to a recent version
 
 def main():
-    print('\nCDE/Motif Theme 1.4. Starting cdepanel ...')
+    print('\nCDE/Motif Theme 1.5.2. Starting cdepanel ...')
     print('checking for some required executables...\n')
     errormessages=''
     if not cmdExists('convert'):
