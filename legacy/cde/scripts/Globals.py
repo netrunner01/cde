@@ -1,5 +1,6 @@
-from ColorFun import *
 #!/usr/bin/env python3
+# NOTE: previously `from ColorFun import *` sat here, creating a Globals<->ColorFun
+# import cycle. Globals references nothing from ColorFun, so it was removed (Phase 4).
 # -*- coding: utf-8 -*-
 #import os.path
 #from Opts import Opts #kan niet hier omat in opts zelf globals wordt geimporteerd
