@@ -357,6 +357,54 @@ def copyToCache(filename,newfilename=None):
 
 
 #xpm / png dond treally need separate cmd call todo. later.. later..
+# Icon-directory index. The fallback search below used to os.walk the (large)
+# system icon trees once PER icon that missed the XDG theme lookup, on every
+# launch -- the startup stall. Build the index a single time per launch and
+# reuse it, turning repeat lookups into dict hits. Keyed by the exact search-path
+# list (so it reflects this launch's dirs); each name maps to the list of
+# matching paths in the SAME order the old sequential walk visited them, so the
+# make_loadable_icon fall-through picks the identical file.
+_ICON_EXTS = ('.png', '.xpm', '.xbm', '.svg', '.svgz')
+_icon_index_cache = {}
+_icon_index_lock = threading.Lock()
+
+
+def _icon_logical_name(filename):
+    """Strip a single known icon extension: 'foo.png' -> 'foo', 'foo' -> 'foo'.
+    Matches exactly the {name, name.png, name.xpm, ...} variant set the old walk
+    compared against, so index membership == the old `file.lower() in wanted`."""
+    low = filename.lower()
+    for ext in _ICON_EXTS:
+        if low.endswith(ext):
+            return low[:-len(ext)]
+    return low
+
+
+def _build_icon_index(additional_paths):
+    key = tuple(additional_paths)
+    idx = _icon_index_cache.get(key)
+    if idx is not None:
+        return idx
+    with _icon_index_lock:
+        idx = _icon_index_cache.get(key)  # double-check: another thread may have built it
+        if idx is not None:
+            return idx
+        idx = {}
+        seen = set()
+        for base_path in additional_paths:
+            if not base_path or base_path in seen:
+                continue
+            seen.add(base_path)
+            if not os.path.isdir(base_path):
+                continue
+            for root, _dirs, files in os.walk(base_path):
+                for file in files:
+                    idx.setdefault(_icon_logical_name(file), []).append(
+                        os.path.normpath(os.path.join(root, file)))
+        _icon_index_cache[key] = idx
+        return idx
+
+
 def _findIconFromName1_search(name, default_icon):
     """
     Internal icon search logic. Runs inside a thread with a timeout.
@@ -460,35 +508,29 @@ def _findIconFromName1_search(name, default_icon):
     ])
     additional_paths.extend(platform_utils.get_icon_search_paths())
 
-    seen_paths = set()
-    wanted_names = {
-        name.lower(),
-        f"{name.lower()}.png",
-        f"{name.lower()}.xpm",
-        f"{name.lower()}.xbm",
-        f"{name.lower()}.svg",
-        f"{name.lower()}.svgz",
-    }
-    for base_path in additional_paths:
-        if not base_path or base_path in seen_paths:
-            continue
-        seen_paths.add(base_path)
-        if not os.path.isdir(base_path):
-            continue
-        for root, _, files in os.walk(base_path):
-            for file in files:
-                if file.lower() in wanted_names:
-                    found_path = os.path.normpath(os.path.join(root, file))
-                    loadable_icon = make_loadable_icon(found_path)
-                    if loadable_icon:
-                        log_debug(f"Found icon in recursive search: {loadable_icon}")
-                        return loadable_icon
+    # Look the name up in the one-time directory index instead of re-walking the
+    # icon trees for every icon (the old per-icon os.walk was the startup stall).
+    # The path list is in the same order the sequential walk visited, so trying
+    # each through make_loadable_icon reproduces the old first-loadable match.
+    icon_index = _build_icon_index(additional_paths)
+    for found_path in icon_index.get(name.lower(), ()):
+        loadable_icon = make_loadable_icon(found_path)
+        if loadable_icon:
+            log_debug(f"Found icon in indexed search: {loadable_icon}")
+            return loadable_icon
 
     log_warning(f"Icon not found: {name}, using default icon: {default_icon}")
     return default_icon
 
 
 ICON_SEARCH_TIMEOUT = 10
+
+# Per-launch memo of resolved icons: the same name is looked up by both the
+# background pre-cache pass and the actual button build, so cache completed
+# results (timeouts are left uncached so they can be retried).
+_icon_result_cache = {}
+_icon_result_lock = threading.Lock()
+
 
 def findIconFromName1(name, default_icon=None):
     """
@@ -510,6 +552,13 @@ def findIconFromName1(name, default_icon=None):
         print(f"No icon name provided, using default icon: {default_icon}")
         return default_icon
         
+    # Reuse a previously-resolved result for this name (deterministic within a
+    # launch) instead of re-running the whole search.
+    cache_key = (name, default_icon)
+    with _icon_result_lock:
+        if cache_key in _icon_result_cache:
+            return _icon_result_cache[cache_key]
+
     print(f'\nLooking for icon: {name}...')
 
     result = [default_icon]
@@ -521,9 +570,12 @@ def findIconFromName1(name, default_icon=None):
     search_thread.join(ICON_SEARCH_TIMEOUT)
 
     if search_thread.is_alive():
+        # Transient timeout: don't cache, so a later lookup can retry.
         print(f"WARNING: Icon search for '{name}' timed out after {ICON_SEARCH_TIMEOUT}s, using default icon")
         return default_icon
 
+    with _icon_result_lock:
+        _icon_result_cache[cache_key] = result[0]
     return result[0]
 
     # This function is now handled by the new implementation above
