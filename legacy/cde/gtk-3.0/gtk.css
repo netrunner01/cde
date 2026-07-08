@@ -1,0 +1,14 @@
+/* CDE / Motif theme — GTK 3.0 entry point.
+ *
+ * Appearance selectors (gnome-tweaks, xfce4-appearance-settings, ...) only list
+ * a directory as a GTK 3 theme when it contains <theme>/gtk-3.0/gtk.css, and
+ * GTK loads ~/.themes/NAME/gtk-3.0/gtk.css as the canonical stylesheet. This
+ * file provides that entry point (previously a stray 0-byte "gtk-3.0" file sat
+ * here, so the theme was never discoverable/installable via those applets).
+ *
+ * It re-uses the gtk-3.20 stylesheet rather than duplicating it, so the palette
+ * colours the panel regenerates into gtk-3.20/ automatically apply here too.
+ * GTK >= 3.20 additionally prefers gtk-3.20/gtk.css directly at render time.
+ */
+@import url("../gtk-3.20/colors.css");
+@import url("../gtk-3.20/widgets.css");
