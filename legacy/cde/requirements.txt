@@ -7,7 +7,7 @@
 #   colors.py which has no apt package:
 #     apt install python3-pyqt5 python3-pil python3-yaml python3-xdg python3-xlib
 #     pip3 install colors.py --break-system-packages
-#   See README.txt "Termux" section for full setup instructions.
+#   See README.md "Android via Termux" section for full setup instructions.
 
 # Core GUI Framework
 # Termux/proot: apt install python3-pyqt5
