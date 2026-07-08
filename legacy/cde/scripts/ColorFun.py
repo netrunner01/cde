@@ -58,34 +58,35 @@ def textIconSameSizeAsFile(baseimage,destinationfile,text):
 def convertPixmap(pixmap, brightness, contrast, saturation, sharpness):
     if pixmap.isNull():
         return pixmap
-    tmpf=None
     try:
-        #save QPixmap to temp file, process with PIL, load back
-        tmpf=tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-        tmpname=tmpf.name
-        tmpf.close()
-        saveok=pixmap.save(tmpname,'PNG')
-        fsize=os.path.getsize(tmpname) if os.path.exists(tmpname) else -1
-        im=Image.open(tmpname)
+        #Encode the QPixmap to PNG in memory (no temp file), process with PIL,
+        #and read the result straight back into a QPixmap. Same PNG codecs as the
+        #old save-to-disk/reload path -> identical output, but zero disk I/O. This
+        #runs once per sprite on the color-change and startup hot paths, so the
+        #temp-file round-trip it replaces was the main source of the lag.
+        buf=QtCore.QBuffer()
+        buf.open(QtCore.QIODevice.ReadWrite)
+        pixmap.save(buf,'PNG')
+        png_in=BytesIO(bytes(buf.data()))
+        im=Image.open(png_in)
         if brightness!=1.0:
             im=ImageEnhance.Brightness(im).enhance(brightness)
         if contrast!=1.0:
             im=ImageEnhance.Contrast(im).enhance(contrast)
         if sharpness!=1.0:
             im=ImageEnhance.Sharpness(im).enhance(sharpness)
-        im=im.filter(ImageFilter.UnsharpMask(radius=0,percent=100,threshold=0))
+        #(dropped ImageFilter.UnsharpMask(radius=0,...): radius 0 = no blur = a
+        # mathematical identity, so it only cost a full-image pass per call.)
         if saturation!=1.0:
             im=ImageEnhance.Color(im).enhance(saturation)
-        im.save(tmpname,'PNG')
+        png_out=BytesIO()
+        im.save(png_out,'PNG')
         im.close()
-        pixmap=QtGui.QPixmap(tmpname)
-        os.unlink(tmpname)
-        return pixmap
+        result=QtGui.QPixmap()
+        result.loadFromData(png_out.getvalue(),'PNG')
+        return result
     except Exception as e:
         print('Error in convertPixmap: '+str(e))
-        if tmpf and os.path.exists(tmpf.name):
-            try: os.unlink(tmpf.name)
-            except: pass
         return pixmap
 
 #icon in pixbut is no global resource yet, but file. maybe later
