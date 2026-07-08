@@ -4,6 +4,6 @@ Name=CDE Theme
 Comment=An elegant theme from a more civilized age
 
 [X-GNOME-Metatheme]
-GtkTheme=CDE Theme
+GtkTheme=cdetheme
 IconTheme=NsCDE
 CursorTheme=default
