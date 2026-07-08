@@ -144,25 +144,38 @@ def pinned_layout_env():
     (the Windows dev box OR a provisioned Linux/WSL host), instead of depending
     on which desktop tools and `.desktop` files happen to be installed.
 
-    generate() probes live desktop state three ways:
-      * `xdg-mime`/`ps`/`dconf`/`gsettings` subprocesses,
-      * `os.path.expanduser("~")/.local/share/applications/
-        cdemotif-calendar.desktop`,
-      * hardcoded `/usr/share/applications/<calendar>.desktop` candidates.
+    generate() now funnels ALL calendar detection through the single helper
+    `GenDefaultDrawersAndLayout._detect_calendar_app()`, which scans hardcoded
+    system app dirs (`/usr/share/applications`, `/opt/trinity/...`, etc.) that
+    env pinning cannot reach. The Phase-1 golden pins calendar to NOAPP (it is
+    not characterized live). We reproduce the original "no live desktop env"
+    capture condition by:
+      * pointing HOME at an empty temp dir (so no user `.desktop` files match),
+      * blanking PATH (so any subprocess tool lookups fall through), and
+      * stubbing `_detect_calendar_app` -> 'NOAPP' — the one detection entry
+        point. Without this, installing a calendar app (e.g. `orage`) on the
+        host would be detected and the golden's NOAPP would no longer reproduce.
 
-    The Phase-1 golden pins calendar/DE to NOAPP (they are not characterized
-    live). We guarantee that by pointing HOME at an empty temp dir (so no user
-    `.desktop` files are found) and blanking PATH (so the tool lookups raise
-    FileNotFoundError and fall through to NOAPP) — reproducing the "no live
-    desktop env" condition the original Windows capture ran under.
-
-    Caveat: a system-wide calendar app installed under /usr/share/applications
-    would still be detected — a genuine live-detection case the golden
-    deliberately does not cover. Neither target host has one.
+    Consolidating detection into that one helper is why a single stub now
+    suffices (it replaces the earlier, narrower `DefaultApps.get_default_calendar`
+    stub, which only covered the mimeapps vector).
     """
     keys = ("HOME", "USERPROFILE", "PATH")
     saved = {k: os.environ.get(k) for k in keys}
     home = tempfile.mkdtemp(prefix="cde_pin_home_")
+
+    # Neutralize calendar detection at its single entry point. Import lazily and
+    # only patch if present, so this stays a no-op on the stubbed Windows path
+    # where the generator's deps aren't importable.
+    _gen = None
+    _gen_saved = None
+    try:
+        import GenDefaultDrawersAndLayout as _gen
+        _gen_saved = _gen._detect_calendar_app
+        _gen._detect_calendar_app = lambda *a, **k: "NOAPP"
+    except Exception:
+        _gen = None
+
     try:
         os.environ["HOME"] = home
         os.environ["USERPROFILE"] = home
@@ -174,4 +187,6 @@ def pinned_layout_env():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = saved[k]
+        if _gen is not None and _gen_saved is not None:
+            _gen._detect_calendar_app = _gen_saved
         shutil.rmtree(home, ignore_errors=True)
