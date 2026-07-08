@@ -337,8 +337,10 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
                 print(stdout)
                 print(stderr)
         else:
-            #if convert not on system just copy
-            shutil.copyfile(infile, outfile)
+            #if convert not on system just copy. Use the RAW paths, not the
+            #shlex.quote-d infile/outfile (those are only for the shell-split
+            #convert loop above; copyfile takes literal paths, not shell tokens).
+            shutil.copyfile(iconsmall, fullname)
         shutil.rmtree(tmpdir)
         return fullname
 

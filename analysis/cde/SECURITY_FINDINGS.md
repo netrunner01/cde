@@ -3,6 +3,8 @@
 _Hardening pass, 2026-07-06. Adversarial audit + manual verification of every High finding against the cited code. `bandit`/`pip-audit` are not installed on this host — findings are from manual review; automated SAST would add taint-tracking and transitive-dependency CVE coverage._
 
 > **Status (post-patch, re-scan confirmed 2026-07-06):** `security_remediation.patch` applied. **SEC-001, SEC-002 (gtk-launch branch), SEC-003, SEC-005, SEC-006 → RESOLVED** with no regression (independent re-scan verified). **Still open:** SEC-004, SEC-007, SEC-008, and the SEC-002 no-`gtk-launch` fallback — all the same `MiscFun` `shell=True` root cause, to be retired together under `/modernize-transform`. The re-scan also noted further unquoted `shell=True` sinks outside the 5-finding scope (`ColorDialog.py` palette-name `cp`/`rm` at :288/:303, `rm -rf {cache}/*` at :176; more `ColorFun.py` find/grep loops) — same class, same fix.
+>
+> **Status (Phase-2 closeout, independent re-scan confirmed 2026-07-08):** The Phase-2 shell-hardening refactor (branch `phase3-color-fixes`, off Phase-2 HEAD `c6b7f44`) eliminated **all** `shell=True`. **SEC-004, SEC-007, SEC-008, and the SEC-002 no-`gtk-launch` fallback → RESOLVED**, along with every residual same-class sink noted above. `grep -R 'shell=True' legacy/cde/scripts/*.py` = **0 live** (only comments + commented-out dead lines remain; two hits in `CdePanel/xpm.bak/mapcolors*` are inert Python-2 art-tooling in a `.bak` asset dir — not runtime-reachable, out of scope). An independent `security-auditor` re-scan traced all 13 wrapper call sites (all pass argv lists) and found **no** live `os.system`/`Popen(shell=True)`/`check_output(shell=True)` and **no** new injection. **The whole CWE-78 command-injection class is now closed.** The closeout also surfaced and fixed **two correctness regressions the refactor introduced** — SEC-009 below, plus the `WorkspaceFuncs.py` Orage-fallback string-vs-argv bug (see Remediation Log). SEC-006 (Pillow floor) was already resolved by the earlier patch and is untouched here.
 
 ## Scorecard
 
@@ -63,13 +65,14 @@ A default `pip install` today pulls a patched Pillow, but a reproducible/offline
 | ID | Sev | Proposed fix | Patch file | Status |
 |---|---|---|---|---|
 | SEC-001 | High | `shlex.quote(command)` before the `ps\|grep` pipeline | `security_remediation.patch` | ✅ **RESOLVED** (applied + re-scan confirmed) |
-| SEC-002 | Med | `shlex.quote(desktopentrybase)` at both `gtk-launch` sites | `security_remediation.patch` | ✅ **RESOLVED** for the `gtk-launch` branch; `cmd=command` fallback still open (→ SEC-004) |
+| SEC-002 | Med | `shlex.quote(desktopentrybase)` at both `gtk-launch` sites | `security_remediation.patch` | ✅ **RESOLVED** — `gtk-launch` branch via patch; `cmd=command` fallback closed by Phase 2 (`shlex.split(command)`→argv, `WorkspaceFuncs.py:263,268`) |
 | SEC-003 | Med | `shlex.quote(infile/outfile)` before the `convert` pipeline | `security_remediation.patch` | ✅ **RESOLVED** (applied + re-scan confirmed) |
-| SEC-004 | Low | Convert `MiscFun` wrappers to `shell=False` argv | — | ⬜ Open — behavior-sensitive refactor; defer to `/modernize-transform` with equivalence tests |
+| SEC-004 | Low | Convert `MiscFun` wrappers to `shell=False` argv | Phase 2 (`c6b7f44` et al.) | ✅ **RESOLVED 2026-07-08** — argv-list wrappers + `_as_argv` guard, `shell=False` (`MiscFun.py:28-84`); `Opts.py` `cp`/`ls`→`shutil.copyfile`/`glob.glob` (`:43,50`). Independent re-scan confirmed all 13 call sites pass lists. |
 | SEC-005 | Low | List-form `Popen([sys.argv[0]], shell=False)` | `security_remediation.patch` | ✅ **RESOLVED** (applied + re-scan confirmed) |
 | SEC-006 | Low | `Pillow>=10.3.0` | `security_remediation.patch` | ✅ **RESOLVED** (applied + re-scan confirmed) |
-| SEC-007 | Low | Temp-file cleanup (`delete=True`/`finally`) | — | ⬜ Open — minor; low priority |
-| SEC-008 | Med | Quote/argv `cp {filename}` in `copyToCache` | — | ⬜ Open — same class; fold into SEC-004 refactor |
+| SEC-007 | Low | Temp-file cleanup (`delete=True`/`finally`) | Phase 2 | ✅ **RESOLVED 2026-07-08** — temp PNG now unlinked on the success path (`ColorFun.py:82`) and in the exception handler (`:86-88`); no leak on either path (`delete=False` retained but compensated). |
+| SEC-008 | Med | Quote/argv `cp {filename}` in `copyToCache` | Phase 2 | ✅ **RESOLVED 2026-07-08** — `copyToCache` now `shutil.copyfile(filename, fullname)` (`ColorFun.py:351`); no shell, no `cp`. |
+| SEC-009 | Low | Use raw (unquoted) paths in the no-ImageMagick copy fallback | closeout fix 2026-07-08 | ✅ **RESOLVED 2026-07-08** — see New findings below. |
 
 **Patch scope note:** the shareable patch fixes SEC-001 (High) plus SEC-002/003 (the reachable injection Mediums) and SEC-005/006, all via minimal, behavior-preserving edits (`shlex.quote` on the untrusted values, keeping the existing pipelines/env intact). SEC-004 and SEC-007 are deferred because a correct fix is a refactor, not a minimal diff — shipping a half-fix would risk breaking icon rendering / app launch. No `security_remediation.local.patch` exists (no credential findings).
 
@@ -88,19 +91,31 @@ Independent adversarial review against the original code. **All hunks RESOLVES �
 | SEC-005 Popen self-restart | RESOLVES | `[sys.argv[0]]` + `shell=False` removes the shell; `sys.argv[0]` is the program's own path, no regression. |
 | SEC-006 Pillow floor | RESOLVES | `>=10.3.0` excludes the vulnerable range (clears CVE-2024-28219 and earlier); a floor doesn't pin, but correctly excludes for CVE remediation. |
 
-### Residual same-class sinks (NOT fixed by this patch)
+### Residual same-class sinks — ✅ ALL RESOLVED by Phase 2 (re-scan confirmed 2026-07-08)
 
-The reviewer confirmed the patch fixes exactly the five cited sites and no more. The **same CWE-78 `shell=True` class remains** at these adjacent sinks reachable from attacker-influenced icon/desktop/config names — all covered by the **SEC-004 root-cause refactor** (convert the `MiscFun` wrappers to argv `shell=False`), which is why that refactor is the real long-term fix:
+When the patch shipped, the reviewer noted the **same CWE-78 `shell=True` class remained** at these adjacent sinks, all covered by the SEC-004 root-cause refactor. Phase 2 converted every one; the independent re-scan verified them against current code:
 
-- `ColorFun.py:328` `copyToCache` — `cp {filename} {fullname}`, `filename` attacker-influenced, unquoted. **(SEC-008 below.)**
-- `WorkspaceFuncs.py:202` / `:264` — the `cmd=command` fallback when `gtk-launch` is absent: `command` is `parts[-1]` from the `.desktop` `Exec=` line, so a system without `gtk-launch` still injects. (This is the "Partial" caveat on SEC-002.)
-- `ColorDialog.py:159` / `:176` — `cp {configfile} {backup}` and `rm -rf {cache}/*` interpolate `Globals` path vars; low risk if those stay static, but unquoted.
-- `ThemeBackdrops.py:73,82,147` — further `shell=True` sinks (internal `backdropdir` paths; lower risk).
+- `ColorFun.py` `copyToCache` — was `cp {filename} {fullname}`; now `shutil.copyfile(filename, fullname)` (`:351`). ✅ (SEC-008)
+- `WorkspaceFuncs.py` `gtk-launch`-absent fallback — was `cmd=command` shell exec; now `cmd=shlex.split(command)` run via `run_bg(cmd)` argv (`:263,268`). ✅ (SEC-002 fallback)
+- `ColorDialog.py` — `cp {configfile} {backup}`→`shutil.copyfile` (`:164`); `rm -rf {cache}/*`→`os.listdir`+`os.remove`/`shutil.rmtree` guarded by `if cache and os.path.isdir(cache)` (`:182`), closing the empty-var `rm -rf /*` hazard. ✅
+- `ThemeBackdrops.py` — `run_capture(['convert',…])` (`:52`), `subprocess.run(['xfconf-query',…])` (`:74`), `_run_cmd_logged(argv)` argv+timeout (`:149-168`), `_try_feh_backdrop` argv (`:156,173`). ✅
+- `ColorFun.py` find/grep loops — `run_capture_oe(['locate', basenameext])` + Python list-comp filter (`:633-634`). ✅
+
+**Out-of-scope note:** `scripts/CdePanel/xpm.bak/mapcolors` and `mapcolors1` contain `subprocess.check_output(cmd, shell=True)` but are **inert** — Python-2 syntax (`print fileandpath`) that cannot run under Py3, unreferenced/unimported, design-time art tooling in a `.bak` asset directory. Not runtime-reachable; excluded from scope (as in the original scan).
 
 **Added finding from patch review:**
 
 | ID | CWE | Sev | Location | Note |
 |---|---|---|---|---|
-| SEC-008 | CWE-78 | Medium | `legacy/cde/scripts/ColorFun.py:328` (`copyToCache`) | `cp {filename} {fullname}` under shell=True with an attacker-influenceable icon `filename`; same class as SEC-003, surfaced during patch review. **Not patched** — fold into the SEC-004 argv refactor (or a follow-up `shlex.quote`). |
+| SEC-008 | CWE-78 | Medium | `legacy/cde/scripts/ColorFun.py:328` (`copyToCache`) | `cp {filename} {fullname}` under shell=True with an attacker-influenceable icon `filename`; same class as SEC-003, surfaced during patch review. ✅ **RESOLVED 2026-07-08** — Phase 2 replaced it with `shutil.copyfile` (`:351`). |
 
-**Bottom line:** the shareable patch cleanly closes the High finding and the two reachable injection Mediums with no behavior risk. The remaining sinks (SEC-004, SEC-007, SEC-008, and the residuals above) are the same root cause and should be retired together by converting the three `MiscFun` exec wrappers to `shell=False` argv form under `/modernize-transform` with equivalence tests — a refactor, not a minimal diff.
+## Phase-2 closeout — regressions found & fixed (2026-07-08)
+
+The Phase-2 shell→argv refactor introduced two **correctness** regressions (neither attacker-exploitable) where shell-era artifacts leaked into the argv/Python world. Both were caught during the closeout re-scan and fixed on branch `phase3-color-fixes`:
+
+| ID | CWE | Sev | Location | Defect | Fix |
+|---|---|---|---|---|---|
+| SEC-009 | CWE-628 | Low | `legacy/cde/scripts/ColorFun.py:341` | No-ImageMagick fallback passed the `shlex.quote`-d `infile`/`outfile` (`:269-270`) to `shutil.copyfile`. A space/metachar in the icon name or cache path gets wrapped in literal single-quotes → wrong filename → `FileNotFoundError`, icon silently not cached. Not exploitable (constant→no injection); breaks caching only. | Use the raw paths: `shutil.copyfile(iconsmall, fullname)`. The quoted vars are for the `shlex.split` convert loop only, never a Python file API. |
+| — | CWE-628 | Low | `legacy/cde/scripts/WorkspaceFuncs.py:256` | Orage-missing calendar fallback still assigned a bare string `cmd = 'xdg-open "calendar:"'`; `run_bg`'s `_as_argv` guard raises `TypeError`, which the surrounding `except OSError` does **not** catch → click handler crashes instead of opening the default calendar. | `cmd = ['xdg-open', 'calendar:']` (argv list; also drops the now-wrong shell quotes around `calendar:`). |
+
+**Bottom line:** As of 2026-07-08 the **entire CWE-78 command-injection class is closed** — the earlier patch fixed the five reachable cited sites, and Phase 2 retired the `MiscFun` root cause plus every residual same-class sink (argv `shell=False`, `_as_argv` guard, `shutil`/`glob` for fs-ops), verified by an independent re-scan tracing all wrapper call sites. The two refactor-introduced correctness regressions above are fixed. Remaining non-injection items: SEC-006 (Pillow floor) already resolved by patch. No open security findings.

@@ -253,7 +253,7 @@ def RunDesktopEntry(desktopentrypath):
     # Special handling for Orage calendar - fall back to system default calendar if not available
     if 'orage' in desktopentrypath.lower() and not which('orage'):
         print("Orage not found, trying to use system default calendar application")
-        cmd = 'xdg-open "calendar:"'
+        cmd = ['xdg-open', 'calendar:']   # argv, shell=False (Phase 2: was a bare string)
     # Use gtk-launch if available
     elif which('gtk-launch'):
         desktopentrybase=os.path.basename(desktopentrypath)

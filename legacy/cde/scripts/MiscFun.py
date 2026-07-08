@@ -21,7 +21,7 @@ if 'LD_LIBRARY_PATH' in pip_env:
 # interpreted by a shell. Callers must pass a list of tokens, e.g.
 #   run_capture_oe(['find', pixmapdir, '-name', pattern])
 # not a string. This closes the CWE-78 command-injection class
-# (SEC-004/006/007/008). The pip_env (LD_LIBRARY_PATH stripped) is preserved
+# (SEC-001/002/003/004/008). The pip_env (LD_LIBRARY_PATH stripped) is preserved
 # because PyInstaller builds need external commands to use system libraries.
 
 
