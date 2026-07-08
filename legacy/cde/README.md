@@ -303,8 +303,9 @@ auto‑detect a calendar app; install one if none is present, e.g.
 
 - **Original author (credit only):** Jos van Riswick. The theme originated as his
   *"CDE / Motif theme for Xfce / Gtk etc"* on <https://www.gnome-look.org/p/1231025/>.
-  He is credited here for that original work only — he **abandoned the project
-  years ago and must not be contacted for support**.
+  He is credited here for that original work only; he **ceased maintenance and
+  all support of the theme some years ago**, so please do not direct support
+  requests to him.
 - The port to Python 3.x and newer GTK was produced with AI coding assistants.
 - **NsCDE icon theme** — from the [NsCDE project](https://github.com/NsCDE/NsCDE)
   ("Not so Common Desktop Environment"), licensed **GPL‑3.0**, © NsCDE
@@ -326,6 +327,6 @@ redistribute, consult the original upstream sources for their terms.
 
 This repackaged release is provided **as‑is, with no support from anyone**. The
 repackager is not the original developer and cannot answer questions about the
-theme, Python, GTK, or XFCE. The original author abandoned the project years ago
-and **must not be contacted for support**. If you hit problems, please research
-them independently.
+theme, Python, GTK, or XFCE. The original author ceased maintenance and all
+support of the theme some years ago, so please do not direct questions to him.
+If you hit problems, please research them independently.
