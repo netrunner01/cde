@@ -134,6 +134,7 @@ from Theme import Theme
 import GenDefaultDrawersAndLayout
 from config_discovery import findConfigDir, findConfigFile1
 from imaging import colorMap, replaceColorsInPixmap
+from process_launch import restartPanel, exitProgram, findAppBrowser
 
 
 
@@ -851,9 +852,9 @@ class CdePanel(QtWidgets.QWidget):
             #control key pressed
             elif modifiers == QtCore.Qt.ControlModifier:
                 if event.key()==67:#ctrl-c
-                    self.exitProgram()
+                    exitProgram()
                 if event.key()==82:#ctrl-c
-                    self.restartPanel()
+                    restartPanel()
             event.accept()
         else:
             event.ignore()
@@ -1018,9 +1019,9 @@ class CdePanel(QtWidgets.QWidget):
         if action == reposition:
             self.positionBottomCenter()
         if action == restartpanel:
-            self.restartPanel()
+            restartPanel()
         if action == quitpanel:
-            self.exitProgram()
+            exitProgram()
         if action == helpme:
             self.openHelpDialog()
         if action == configure:
@@ -1054,13 +1055,7 @@ class CdePanel(QtWidgets.QWidget):
         self.activateWindow()
         self.raise_()
 
-    def restartPanel(self):
-        #deze werkt niet..
-        #execWSysLibNonBlock(sys.argv[0])
-        subprocess.Popen([sys.argv[0]], universal_newlines=True)
-        os.kill(os.getpid(), signal.SIGINT)
-        sys.exit(0)
-        return
+    # restartPanel moved to process_launch.py (Phase 4); imported at top.
 
 
     def openHelpDialog(self):
@@ -1218,7 +1213,7 @@ class CdePanel(QtWidgets.QWidget):
         #self.saveLayout()
     #hiery debug this
     def newDrawerFile(self):
-        appmanager=self.findAppBrowser()
+        appmanager=findAppBrowser()
         drawerdir=Globals.drawerdir
         #was: ls -v {drawerdir}/Drawer*  then touch the next number. Now pure
         #Python: highest existing DrawerN + 1 (also fixes the crash when none exist).
@@ -1557,10 +1552,7 @@ class CdePanel(QtWidgets.QWidget):
 
     # HELPER FUNCTIONS #################################################################
 
-    def exitProgram(self): 
-        #just exit all thread man
-        os.kill(os.getpid(), signal.SIGINT)
-        sys.exit()
+    # exitProgram moved to process_launch.py (Phase 4); imported at top.
 
     #is this focus?
     def activateAllWindows(self):
@@ -1689,20 +1681,7 @@ class CdePanel(QtWidgets.QWidget):
     #to that location. Apps can then be dragged and dropped into the panel
     #new cdepanel-app-manager.desktop will be generated and put in configdir
     #this will launch the found filebrowser with /usr/share/applications, directory
-    def findAppBrowser(self):
-        _share = platform_utils.get_system_share()
-        _localapps = os.path.expanduser('~/.local/share/applications')
-        path=os.path.join(_share, 'applications')
-        alternatives=[os.path.join(_localapps, 'cdemotif-install-icon.desktop'),
-                    os.path.join(_localapps, 'cdemotif-appfinder.desktop'),
-                    os.path.join(_share, 'applications', 'xfce4-appfinder.desktop'),
-                    os.path.join(_share, 'applications', 'Thunar.desktop'),
-                    os.path.join(_share, 'applications', 'org.kde.dolphin.desktop')]
-        for a in alternatives:
-            if os.path.isfile(a):
-                desktopentrypath=a
-                break
-        return desktopentrypath
+    # findAppBrowser moved to process_launch.py (Phase 4); imported at top.
 
 
 
