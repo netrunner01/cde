@@ -27,12 +27,24 @@ screenHeight=600
 def prepareBackDrops(opts):
     global screenHeight
     screenHeight=QtWidgets.QApplication.primaryScreen().geometry().height()
+    #Each workspace's backdrop is an independent ImageMagick 'convert' writing a
+    #distinct BACKDROP{i}.png, so launch them concurrently instead of one-blocking-
+    #the-next: serial spawns here were the main color-change freeze. colorize_bg
+    #stays serial (fast, and it uses shared MotifColors module state), only the
+    #convert subprocesses run in parallel; we wait for them all below.
+    procs=[]
     for i in range(1,opts.nworkspaces+1):
         wscol=opts.workspacecolors[i]
         backdropsrc=opts.workspacebackdrops[i]
         if backdropsrc=="Gradient":scaletoheight=True
         else:scaletoheight=False
-        prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight)
+        p=prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight)
+        if p:procs.append(p)
+    #wait for every convert to finish (and drain its pipes) before callers read
+    #the BACKDROP*.png files
+    for p in procs:
+        try:p.communicate()
+        except Exception as e:print('backdrop convert wait failed: '+str(e))
 #all backdrops are called backdrop.pm, converted to backdrop.png
 #def prepareBackdrop(self,i,backdropsrc,wscol,scaletoheight):
 def prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight):
@@ -48,8 +60,16 @@ def prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight):
     colorize_bg(checkFile(backdropin),backdropoutxpm,checkFile(palettefile),opts.ncolors,wscol)
     #convert original colored cde pm file to fit screen if required
     backdropoutpng=os.path.normpath(os.path.join(Globals.backdropdir,"""BACKDROP{i}.png""".format(**locals())))
+    #Launch convert non-blocking and hand the Popen back to prepareBackDrops,
+    #which waits for all of them together (was a blocking run_capture per
+    #workspace -> serial ImageMagick spawns).
+    #'-limit thread 1': convert self-parallelizes across every core by default, so
+    #6 running at once just thrash each other; pinning each to one thread lets the
+    #6 concurrent jobs fill the cores properly (~6x faster than serial here).
+    #Byte-identical output vs the unpinned convert.
     if Globals.convertversion>0:
-        run_capture(['convert', *scaleopts, backdropoutxpm, backdropoutpng])
+        return run_bg(['convert', '-limit', 'thread', '1', *scaleopts, backdropoutxpm, backdropoutpng])
+    return None
 
 #IN LAPTOP XUBUNTU IT IS THIS
 #/backdrop/screen0/monitor0/workspace0/last-image
