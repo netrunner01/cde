@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 #
 # CDE / Motif Theme for XFCE & GTK
 # Copyright (C) 2026 Arthur Clark (netrunner01)
@@ -16,8 +17,8 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-from ColorFun import *
-#!/usr/bin/env python3
+# NOTE: previously `from ColorFun import *` sat here, creating a Globals<->ColorFun
+# import cycle. Globals references nothing from ColorFun, so it was removed (Phase 4).
 # -*- coding: utf-8 -*-
 #import os.path
 #from Opts import Opts #kan niet hier omat in opts zelf globals wordt geimporteerd

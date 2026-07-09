@@ -353,6 +353,136 @@ if __name__ == "__main__":
 
 #in cdepanel.py
 #GenDefaultDrawersAndLayout.generate(configdir,12)
+# --------------------------------------------------------------------------- #
+# Best-effort calendar-app detection (clock/date front-panel buttons).
+#
+# Goal: find ANY valid, compatible calendar app WITHOUT depending on DE env vars
+# / xdg-mime (which desktop environments often populate poorly) and WITHOUT ever
+# resolving to an office suite that merely handles text/calendar (.ics). Works
+# across XFCE / MATE / LXQt / TDE. Best-effort: if nothing clearly qualifies,
+# return 'NOAPP' rather than guess.
+#
+#   Primary signal : the .desktop self-declares `Categories=...;Calendar;` (the
+#                    freedesktop category — accepts calendars we never listed).
+#   Fallback       : a small, deliberately non-exhaustive calendar-name list,
+#                    for apps that omit the category (e.g. some gsimplecal builds).
+# --------------------------------------------------------------------------- #
+
+# calendar name stems: reverse-DNS aware, word-boundaried so `\borage\b` matches
+# org.xfce.orage but NOT storage. Kept intentionally small — best effort.
+_CAL_NAME_RE = re.compile('|'.join([
+    r'\borage\b', r'\bxfcalendar\b',                     # XFCE
+    r'\bcalendar\b', r'\bgnome[-_]?calendar\b',          # GNOME/GTK (MATE/XFCE/LXQt)
+    r'\bcalifornia\b', r'\bgsimplecal\b', r'\bosmo\b',   # GTK
+    r'\bkorganizer\b', r'\bkalendar\b', r'\bmerkuro\b',  # KDE/TDE/LXQt (Qt)
+    r'\bminetime\b', r'\bplanify\b',
+]), re.IGNORECASE)
+
+# companion launchers that share a calendar's name stem but aren't the app itself
+_CAL_NOT_THE_APP_RE = re.compile(
+    r'\b(settings|preferences|prefs|config|configuration|setup|wizard|'
+    r'import|export|reminder|tray|applet|indicator)\b', re.IGNORECASE)
+
+# suites/editors that grab text/calendar (.ics) but are NOT calendar UIs. The
+# old code had only libreoffice/soffice, so OpenOffice etc. slipped through.
+_CAL_BLOCKLIST = (
+    'libreoffice', 'soffice', 'openoffice', 'ooo-', 'staroffice',
+    'onlyoffice', 'wps-office', 'wps_office', 'freeoffice', 'softmaker',
+    'thunderbird', 'evolution-data-server', 'kontact',
+    'wine', 'notepad', 'gedit', 'kate', 'kwrite', 'mousepad', 'pluma', 'xed',
+    'emacs', 'vim', 'nano', 'leafpad',
+)
+
+# deterministic best-effort preference when several calendars are present
+_CAL_PREFERENCE = ('orage', 'xfcalendar', 'gnome-calendar', 'calendar', 'california',
+                   'korganizer', 'merkuro', 'kalendar', 'gsimplecal', 'osmo')
+
+
+def _cal_search_dirs(localappdir):
+    return [localappdir, '/usr/share/applications', '/usr/local/share/applications',
+            '/opt/trinity/share/applications',                # TDE (KDE 3.5 fork)
+            '/var/lib/snapd/desktop/applications',
+            '/var/lib/flatpak/exports/share/applications']
+
+
+def _cal_desktop_id(basename):
+    return re.sub(r'\.desktop$', '', basename, flags=re.IGNORECASE)
+
+
+def _cal_name_variants(basename):
+    # full id plus, for a reverse-DNS id, its trailing component:
+    # org.xfce.orage -> {'org.xfce.orage','orage'}
+    stem = _cal_desktop_id(basename)
+    out = {stem}
+    if '.' in stem:
+        out.add(stem.rsplit('.', 1)[-1])
+    return out
+
+
+def _cal_is_blocked(basename):
+    low = basename.lower()
+    return any(b in low for b in _CAL_BLOCKLIST)
+
+
+def _cal_name_match(basename):
+    if _cal_is_blocked(basename) or _CAL_NOT_THE_APP_RE.search(_cal_desktop_id(basename)):
+        return False
+    return any(_CAL_NAME_RE.search(v) for v in _cal_name_variants(basename))
+
+
+def _cal_category_match(path):
+    # True if the .desktop declares the freedesktop `Calendar` category
+    if _cal_is_blocked(os.path.basename(path)):
+        return False
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            for line in f:
+                if line.startswith('Categories='):
+                    cats = [c.strip().lower() for c in line.split('=', 1)[1].split(';')]
+                    return 'calendar' in cats
+    except OSError:
+        return False
+    return False
+
+
+def _cal_is_calendar_desktop(path):
+    base = os.path.basename(path)
+    if base.startswith('cdemotif-'):          # the app's own wrappers, handled separately
+        return False
+    if _cal_is_blocked(base):
+        return False
+    # name match is cheap (no file read); category is the general 'any valid calendar' signal
+    return _cal_name_match(base) or _cal_category_match(path)
+
+
+def _cal_rank(path):
+    base = os.path.basename(path).lower()
+    for i, pref in enumerate(_CAL_PREFERENCE):
+        if pref in base:
+            return (i, base)
+    return (len(_CAL_PREFERENCE), base)
+
+
+def _detect_calendar_app(localappdir, localappdir_layout):
+    """Best-effort calendar-app detection for the clock/date buttons. Returns a
+    .desktop path, the ~-layout form for the local cdemotif-calendar wrapper, or
+    'NOAPP'. Env-independent (no xdg-mime / XDG_* reliance) and refuses office
+    suites that only handle text/calendar. See design notes above."""
+    found = []
+    for d in _cal_search_dirs(localappdir):
+        for path in sorted(glob.glob(os.path.join(d, '*.desktop'))):
+            if _cal_is_calendar_desktop(path):
+                found.append(path)
+    if found:
+        found.sort(key=_cal_rank)
+        print('Calendar app (best-effort detect): ' + found[0])
+        return found[0]
+    # fallback: the app's own cdemotif-calendar wrapper, if installed locally
+    if os.path.isfile(os.path.join(localappdir, 'cdemotif-calendar.desktop')):
+        return localappdir_layout + '/cdemotif-calendar.desktop'
+    return 'NOAPP'
+
+
 def generate(scriptpath,nitems):
 
     print(scriptpath)
@@ -537,65 +667,11 @@ def generate(scriptpath,nitems):
     localappdir=userhome+'/.local/share/applications'
     localappdir_layout='~/.local/share/applications'
 
-    #auto-detect best available calendar app for clock/date buttons
-    #first check if the user/environment already has a default calendar configured
-    #via xdg-mime (respects existing desktop environment settings)
-    #blocklist: apps that register for text/calendar but are not actual calendar UIs
-    calendar_blocklist=['libreoffice','soffice','thunderbird','evolution-data-server',
-        'wine','notepad','gedit','kate','kwrite','mousepad','pluma','xed','emacs','vim']
-    calendarapp='NOAPP'
-    try:
-        import subprocess
-        #check for user-configured default calendar via freedesktop MIME associations
-        for mimetype in ['text/calendar','x-scheme-handler/webcal']:
-            result=subprocess.run(['xdg-mime','query','default',mimetype],
-                capture_output=True,text=True,timeout=5)
-            defaultapp=result.stdout.strip()
-            if defaultapp:
-                #skip apps that handle .ics files but are not calendar apps
-                defaultapp_lower=defaultapp.lower()
-                if any(blocked in defaultapp_lower for blocked in calendar_blocklist):
-                    print('Calendar: skipping blocklisted app '+defaultapp)
-                    continue
-                #xdg-mime returns a .desktop filename, resolve to full path
-                #include snap and flatpak dirs
-                calendar_search_dirs=[localappdir,'/usr/share/applications','/usr/local/share/applications',
-                    '/var/lib/snapd/desktop/applications',
-                    '/var/lib/flatpak/exports/share/applications']
-                for searchdir in calendar_search_dirs:
-                    candidate=os.path.join(searchdir,defaultapp)
-                    if os.path.isfile(candidate):
-                        calendarapp=candidate
-                        print('Calendar app from xdg-mime ('+mimetype+'): '+calendarapp)
-                        break
-            if calendarapp!='NOAPP':
-                break
-    except Exception as e:
-        print('xdg-mime query failed: '+str(e))
-    #if no environment default found, check for known calendar apps on the system
-    if calendarapp=='NOAPP':
-        calendar_candidates=[
-            '/usr/share/applications/orage.desktop',
-            '/usr/share/applications/xfcalendar.desktop',
-            '/usr/share/applications/org.gnome.Calendar.desktop',
-            '/usr/share/applications/gnome-calendar.desktop',
-            '/usr/share/applications/gsimplecal.desktop',
-            (localappdir+'/cdemotif-calendar.desktop', localappdir_layout+'/cdemotif-calendar.desktop'),
-        ]
-        for c in calendar_candidates:
-            if isinstance(c, tuple):
-                if os.path.isfile(c[0]):
-                    calendarapp=c[1]
-                    break
-            elif os.path.isfile(c):
-                calendarapp=c
-                break
-    # DefaultApps fallback for calendar
-    if calendarapp=='NOAPP':
-        da_calendar=DefaultApps.get_default_calendar()
-        if da_calendar:
-            calendarapp=da_calendar
-            print('Calendar app from DefaultApps: '+calendarapp)
+    #auto-detect best available calendar app for the clock/date buttons.
+    #Best-effort, env-independent scan of known app dirs (see _detect_calendar_app
+    #above). Deliberately does NOT trust an xdg-mime "handles text/calendar" claim,
+    #because DEs populate that unreliably and office suites hijack it for .ics.
+    calendarapp=_detect_calendar_app(localappdir,localappdir_layout)
     print('Calendar app for clock/date: '+calendarapp)
 
     #defaultlayoutfile='defaultlayout'

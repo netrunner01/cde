@@ -45,19 +45,31 @@ screenHeight=600
 def prepareBackDrops(opts):
     global screenHeight
     screenHeight=QtWidgets.QApplication.primaryScreen().geometry().height()
+    #Each workspace's backdrop is an independent ImageMagick 'convert' writing a
+    #distinct BACKDROP{i}.png, so launch them concurrently instead of one-blocking-
+    #the-next: serial spawns here were the main color-change freeze. colorize_bg
+    #stays serial (fast, and it uses shared MotifColors module state), only the
+    #convert subprocesses run in parallel; we wait for them all below.
+    procs=[]
     for i in range(1,opts.nworkspaces+1):
         wscol=opts.workspacecolors[i]
         backdropsrc=opts.workspacebackdrops[i]
         if backdropsrc=="Gradient":scaletoheight=True
         else:scaletoheight=False
-        prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight)
+        p=prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight)
+        if p:procs.append(p)
+    #wait for every convert to finish (and drain its pipes) before callers read
+    #the BACKDROP*.png files
+    for p in procs:
+        try:p.communicate()
+        except Exception as e:print('backdrop convert wait failed: '+str(e))
 #all backdrops are called backdrop.pm, converted to backdrop.png
 #def prepareBackdrop(self,i,backdropsrc,wscol,scaletoheight):
 def prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight):
     print(Globals.backdropdir)
     global screenHeight
-    scaleopts=''
-    if scaletoheight:scaleopts='-geometry x{screenHeight}'.format(**globals())
+    scaleopts=[]
+    if scaletoheight:scaleopts=['-geometry','x{}'.format(screenHeight)]
     #colorize backdrop to given motif colorset. produces xpm
     palettefile=os.path.normpath(os.path.join(Globals.palettedir,opts.currentpalettefile))
     backdropin=os.path.normpath(os.path.join(Globals.backdropdir,"""{backdropsrc}.pm""".format(**locals())))
@@ -66,9 +78,16 @@ def prepareBackdrop(opts,i,backdropsrc,wscol,scaletoheight):
     colorize_bg(checkFile(backdropin),backdropoutxpm,checkFile(palettefile),opts.ncolors,wscol)
     #convert original colored cde pm file to fit screen if required
     backdropoutpng=os.path.normpath(os.path.join(Globals.backdropdir,"""BACKDROP{i}.png""".format(**locals())))
+    #Launch convert non-blocking and hand the Popen back to prepareBackDrops,
+    #which waits for all of them together (was a blocking run_capture per
+    #workspace -> serial ImageMagick spawns).
+    #'-limit thread 1': convert self-parallelizes across every core by default, so
+    #6 running at once just thrash each other; pinning each to one thread lets the
+    #6 concurrent jobs fill the cores properly (~6x faster than serial here).
+    #Byte-identical output vs the unpinned convert.
     if Globals.convertversion>0:
-        cmd="convert {scaleopts} {backdropoutxpm} {backdropoutpng}".format(**locals())
-        execWSysLibsStdO(cmd)
+        return run_bg(['convert', '-limit', 'thread', '1', *scaleopts, backdropoutxpm, backdropoutpng])
+    return None
 
 #IN LAPTOP XUBUNTU IT IS THIS
 #/backdrop/screen0/monitor0/workspace0/last-image
@@ -86,19 +105,25 @@ def xfconfWorkspacePaths():
     """Get all workspace paths from xfconf-query with error handling and fallbacks."""
     wspaths = []
     try:
-        # First try to get workspace paths from xfconf-query
-        cmd = "xfconf-query -c xfce4-desktop --list 2>/dev/null | grep workspace | grep last-image || true"
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
-        cmdout = result.stdout.strip().splitlines()
-        
-        if not cmdout or cmdout == ['']:
+        # Query workspace paths via argv (no shell). Was:
+        #   xfconf-query --list 2>/dev/null | grep workspace | grep last-image
+        def _list_ws_lastimage():
+            try:
+                r = subprocess.run(['xfconf-query', '-c', 'xfce4-desktop', '--list'],
+                                   capture_output=True, text=True, timeout=10)
+            except Exception:
+                return []
+            return [l for l in r.stdout.splitlines()
+                    if 'workspace' in l and 'last-image' in l]
+
+        cmdout = _list_ws_lastimage()
+
+        if not cmdout:
             # If no workspaces found, try to create default workspace entries
             print("No XFCE workspace paths found, creating defaults...")
-            _run_cmd_logged('xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -t bool -s false --create 2>/dev/null || true')
-            _run_cmd_logged('xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -t string -s "" --create 2>/dev/null || true')
-            # Try getting workspaces again
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
-            cmdout = result.stdout.strip().splitlines()
+            _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', '/backdrop/single-workspace-mode', '-t', 'bool', '-s', 'false', '--create'])
+            _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', '/backdrop/screen0/monitor0/workspace0/last-image', '-t', 'string', '-s', '', '--create'])
+            cmdout = _list_ws_lastimage()
         
         # Extract workspace paths
         for line in cmdout:
@@ -142,8 +167,8 @@ def initXfceBackdops(opts):
     
     try:
         # Set single-workspace-mode to false if not already set
-        _run_cmd_logged('xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -t bool -s false --create 2>/dev/null || true')
-        _run_cmd_logged('xfconf-query -c xfce4-desktop -p /backdrop/single-workspace-mode -s false 2>/dev/null || true')
+        _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', '/backdrop/single-workspace-mode', '-t', 'bool', '-s', 'false', '--create'])
+        _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', '/backdrop/single-workspace-mode', '-s', 'false'])
         
         # Set xfce backdrops to BACKDROPN.png
         for i in range(1, opts.nworkspaces + 1):
@@ -159,10 +184,14 @@ def initXfceBackdops(opts):
         print(f"Error initializing XFCE backdrops: {e}")
         print("Continuing without backdrop initialization...")
 
-def _run_cmd_logged(cmd):
-    """Run a shell command with blocking execution and log stdout/stderr."""
+def _run_cmd_logged(argv):
+    """Run an argv LIST (shell=False) with a timeout and log stdout/stderr.
+    Phase 2: was shell=True on a command string; now takes a token list so no
+    metacharacter can reach a shell. A missing executable returns False (the
+    `2>/dev/null || true` the old strings carried is now just: stderr captured,
+    failures reported as False)."""
     try:
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+        result = subprocess.run(argv, capture_output=True, text=True,
                                 timeout=10, env=os.environ.copy())
         if result.stdout.strip():
             print(f"  stdout: {result.stdout.strip()}")
@@ -170,7 +199,7 @@ def _run_cmd_logged(cmd):
             print(f"  stderr: {result.stderr.strip()}")
         return result.returncode == 0
     except subprocess.TimeoutExpired:
-        print(f"  TIMEOUT: {cmd[:80]}")
+        print(f"  TIMEOUT: {' '.join(argv)[:80]}")
         return False
     except Exception as e:
         print(f"  ERROR: {e}")
@@ -193,15 +222,14 @@ def _try_feh_backdrop(bgfile, image_style):
         feh_mode = '--bg-center'
     else:
         feh_mode = '--bg-tile'
-    cmd = f'feh {feh_mode} "{bgfile}"'
-    print(f"Backdrop fallback: trying feh: {cmd}")
-    return _run_cmd_logged(cmd)
+    argv = ['feh', feh_mode, bgfile]
+    print(f"Backdrop fallback: trying feh: {' '.join(argv)}")
+    return _run_cmd_logged(argv)
 
 def _try_xsetroot_backdrop(bgfile):
     """Fallback: set backdrop using display (ImageMagick) on the X root window."""
-    cmd = f'display -window root "{bgfile}" 2>/dev/null'
     print(f"Backdrop fallback: trying display -window root")
-    return _run_cmd_logged(cmd)
+    return _run_cmd_logged(['display', '-window', 'root', bgfile])
 
 def setXfBackdrop(workspacenr,image_style=XFCE_STYLE_TILED):
     """Set backdrop for a specific workspace with error handling and fallbacks.
@@ -247,22 +275,18 @@ def setXfBackdrop(workspacenr,image_style=XFCE_STYLE_TILED):
                 ws_path = f"{base_path}workspace{workspace_idx}"
                 
                 # Set the backdrop image (try --create first, then without)
-                cmd = f'xfconf-query -c xfce4-desktop -p {ws_path}/last-image -t string -s "{bgfile}" --create'
                 print(f"xfconf-query: setting {ws_path}/last-image")
-                ok = _run_cmd_logged(cmd)
+                ok = _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', f'{ws_path}/last-image', '-t', 'string', '-s', bgfile, '--create'])
                 if not ok:
-                    cmd = f'xfconf-query -c xfce4-desktop -p {ws_path}/last-image -s "{bgfile}"'
-                    ok = _run_cmd_logged(cmd)
+                    ok = _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', f'{ws_path}/last-image', '-s', bgfile])
                 if ok:
                     xfconf_success = True
-                
+
                 # Set the image style (tiled vs stretched etc.)
-                cmd = f'xfconf-query -c xfce4-desktop -p {ws_path}/image-style -t int -s {image_style} --create'
                 print(f"xfconf-query: setting {ws_path}/image-style = {image_style}")
-                ok2 = _run_cmd_logged(cmd)
+                ok2 = _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', f'{ws_path}/image-style', '-t', 'int', '-s', str(image_style), '--create'])
                 if not ok2:
-                    cmd = f'xfconf-query -c xfce4-desktop -p {ws_path}/image-style -s {image_style}'
-                    _run_cmd_logged(cmd)
+                    _run_cmd_logged(['xfconf-query', '-c', 'xfce4-desktop', '-p', f'{ws_path}/image-style', '-s', str(image_style)])
                 
             except Exception as e:
                 print(f"Warning: Could not set backdrop for {workspace_path}: {e}")
@@ -272,9 +296,9 @@ def setXfBackdrop(workspacenr,image_style=XFCE_STYLE_TILED):
         # Even if xfconf-query succeeds, xfdesktop may not pick up changes
         # immediately (especially in proot where D-Bus signaling can be unreliable)
         print("Triggering xfdesktop reload...")
-        _run_cmd_logged('xfdesktop --reload 2>/dev/null')
+        _run_cmd_logged(['xfdesktop', '--reload'])
         # Also try sending SIGUSR1 to xfdesktop (older XFCE versions)
-        _run_cmd_logged('pkill -USR1 xfdesktop 2>/dev/null')
+        _run_cmd_logged(['pkill', '-USR1', 'xfdesktop'])
         
         if xfconf_success:
             print("Backdrop set via xfconf-query")

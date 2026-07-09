@@ -26,7 +26,7 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-LEGACY_SCRIPTS = os.path.join(REPO, "legacy", "cde", "scripts")
+LEGACY_SCRIPTS = os.path.join(REPO, "scripts")
 
 # Heavy imports at the top of MotifColors that the derivation path never calls.
 # name -> attributes referenced via `from name import attr`.

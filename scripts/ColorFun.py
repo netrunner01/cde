@@ -24,6 +24,7 @@ from PIL import Image, ImageFilter,ImageEnhance
 import os,sys
 from PyQt5 import QtGui, QtCore, QtWidgets
 import re
+import shlex
 import Globals
 import platform_utils
 from JosQPainter import JosQPainter
@@ -34,6 +35,22 @@ import tempfile,shutil
 from MiscFun import *
 from xdg import IconTheme
 from xdg import DesktopEntry
+
+
+def _find_name_prefix(directory, prefix):
+    """Phase 2: pure-Python replacement for `find {directory} -name "{prefix}*"`.
+    Returns full paths (recursive) whose basename starts with `prefix`. Because
+    `prefix` (which can come from an untrusted .desktop Icon= value) never
+    reaches a shell, this closes the CWE-78 icon-injection sink (SEC-004)."""
+    matches = []
+    try:
+        for root, _dirs, files in os.walk(directory):
+            for fn in files:
+                if fn.startswith(prefix):
+                    matches.append(os.path.join(root, fn))
+    except OSError:
+        pass
+    return matches
 
 #create text icon the size of baseimage=QPixmap, save to destination file
 def textIconSameSizeAsFile(baseimage,destinationfile,text):
@@ -59,34 +76,35 @@ def textIconSameSizeAsFile(baseimage,destinationfile,text):
 def convertPixmap(pixmap, brightness, contrast, saturation, sharpness):
     if pixmap.isNull():
         return pixmap
-    tmpf=None
     try:
-        #save QPixmap to temp file, process with PIL, load back
-        tmpf=tempfile.NamedTemporaryFile(suffix='.png', delete=False)
-        tmpname=tmpf.name
-        tmpf.close()
-        saveok=pixmap.save(tmpname,'PNG')
-        fsize=os.path.getsize(tmpname) if os.path.exists(tmpname) else -1
-        im=Image.open(tmpname)
+        #Encode the QPixmap to PNG in memory (no temp file), process with PIL,
+        #and read the result straight back into a QPixmap. Same PNG codecs as the
+        #old save-to-disk/reload path -> identical output, but zero disk I/O. This
+        #runs once per sprite on the color-change and startup hot paths, so the
+        #temp-file round-trip it replaces was the main source of the lag.
+        buf=QtCore.QBuffer()
+        buf.open(QtCore.QIODevice.ReadWrite)
+        pixmap.save(buf,'PNG')
+        png_in=BytesIO(bytes(buf.data()))
+        im=Image.open(png_in)
         if brightness!=1.0:
             im=ImageEnhance.Brightness(im).enhance(brightness)
         if contrast!=1.0:
             im=ImageEnhance.Contrast(im).enhance(contrast)
         if sharpness!=1.0:
             im=ImageEnhance.Sharpness(im).enhance(sharpness)
-        im=im.filter(ImageFilter.UnsharpMask(radius=0,percent=100,threshold=0))
+        #(dropped ImageFilter.UnsharpMask(radius=0,...): radius 0 = no blur = a
+        # mathematical identity, so it only cost a full-image pass per call.)
         if saturation!=1.0:
             im=ImageEnhance.Color(im).enhance(saturation)
-        im.save(tmpname,'PNG')
+        png_out=BytesIO()
+        im.save(png_out,'PNG')
         im.close()
-        pixmap=QtGui.QPixmap(tmpname)
-        os.unlink(tmpname)
-        return pixmap
+        result=QtGui.QPixmap()
+        result.loadFromData(png_out.getvalue(),'PNG')
+        return result
     except Exception as e:
         print('Error in convertPixmap: '+str(e))
-        if tmpf and os.path.exists(tmpf.name):
-            try: os.unlink(tmpf.name)
-            except: pass
         return pixmap
 
 #icon in pixbut is no global resource yet, but file. maybe later
@@ -267,8 +285,8 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
         if Globals.convertversion>6:
             threshold=20
 
-        infile=iconsmall
-        outfile=fullname
+        infile=shlex.quote(iconsmall)   # quote so shlex.split re-tokenizes a spaced path as one arg (see loop below)
+        outfile=shlex.quote(fullname)   # SEC-003: outfile derives from the untrusted icon basename
         black='black'
         white='white'
         sharpen="""  -sharpen 0x1.5""".format(**locals())
@@ -287,7 +305,7 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
         transparent=tmpdir+'/460.transparent.tmp.png'
         beveledic=tmpdir+'/470.beveledic.tmp.png'
         if Globals.convertversion>0:
-            cmd="""
+            script="""
             #resize to fit front panel at default size (then there is no scaling, so crisp)
             {convert} {infile} -resize {iconsize} {sharpen} {infileresized}
 
@@ -326,14 +344,22 @@ def copyToCacheAndGenCdeIcon(filename,newfilename=None):
             {convert} {beveledic} -gravity Center  {posterize} -composite {outfile}
 
             """.format(**locals())
+            #Phase 2: run each convert command shell=False. shlex.split reproduces
+            #the exact argv the shell built (quotes / fx expressions preserved)
+            #without a shell, so no metacharacter can be interpreted. Comment and
+            #blank lines are skipped, exactly as the shell ignored them.
+            for _line in script.splitlines():
+                _line=_line.strip()
+                if not _line or _line.startswith('#'):
+                    continue
+                (stdout,stderr)=run_capture_oe(shlex.split(_line))
+                print(stdout)
+                print(stderr)
         else:
-            #if convert not on system just copy
-            cmd="""
-            cp {infile} {outfile}
-            """.format(**locals())
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        print(stdout)
-        print(stderr)
+            #if convert not on system just copy. Use the RAW paths, not the
+            #shlex.quote-d infile/outfile (those are only for the shell-split
+            #convert loop above; copyfile takes literal paths, not shell tokens).
+            shutil.copyfile(iconsmall, fullname)
         shutil.rmtree(tmpdir)
         return fullname
 
@@ -343,13 +369,60 @@ def copyToCache(filename,newfilename=None):
             basename=newfilename
         basenamenoext, file_extension = os.path.splitext(basename)
         fullname=os.path.normpath(os.path.join(Globals.cache,basenamenoext))+'.png'
-        cmd=("""cp {filename} {fullname} """.format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
+        shutil.copyfile(filename, fullname)
         return fullname
 
 
 
 #xpm / png dond treally need separate cmd call todo. later.. later..
+# Icon-directory index. The fallback search below used to os.walk the (large)
+# system icon trees once PER icon that missed the XDG theme lookup, on every
+# launch -- the startup stall. Build the index a single time per launch and
+# reuse it, turning repeat lookups into dict hits. Keyed by the exact search-path
+# list (so it reflects this launch's dirs); each name maps to the list of
+# matching paths in the SAME order the old sequential walk visited them, so the
+# make_loadable_icon fall-through picks the identical file.
+_ICON_EXTS = ('.png', '.xpm', '.xbm', '.svg', '.svgz')
+_icon_index_cache = {}
+_icon_index_lock = threading.Lock()
+
+
+def _icon_logical_name(filename):
+    """Strip a single known icon extension: 'foo.png' -> 'foo', 'foo' -> 'foo'.
+    Matches exactly the {name, name.png, name.xpm, ...} variant set the old walk
+    compared against, so index membership == the old `file.lower() in wanted`."""
+    low = filename.lower()
+    for ext in _ICON_EXTS:
+        if low.endswith(ext):
+            return low[:-len(ext)]
+    return low
+
+
+def _build_icon_index(additional_paths):
+    key = tuple(additional_paths)
+    idx = _icon_index_cache.get(key)
+    if idx is not None:
+        return idx
+    with _icon_index_lock:
+        idx = _icon_index_cache.get(key)  # double-check: another thread may have built it
+        if idx is not None:
+            return idx
+        idx = {}
+        seen = set()
+        for base_path in additional_paths:
+            if not base_path or base_path in seen:
+                continue
+            seen.add(base_path)
+            if not os.path.isdir(base_path):
+                continue
+            for root, _dirs, files in os.walk(base_path):
+                for file in files:
+                    idx.setdefault(_icon_logical_name(file), []).append(
+                        os.path.normpath(os.path.join(root, file)))
+        _icon_index_cache[key] = idx
+        return idx
+
+
 def _findIconFromName1_search(name, default_icon):
     """
     Internal icon search logic. Runs inside a thread with a timeout.
@@ -453,35 +526,29 @@ def _findIconFromName1_search(name, default_icon):
     ])
     additional_paths.extend(platform_utils.get_icon_search_paths())
 
-    seen_paths = set()
-    wanted_names = {
-        name.lower(),
-        f"{name.lower()}.png",
-        f"{name.lower()}.xpm",
-        f"{name.lower()}.xbm",
-        f"{name.lower()}.svg",
-        f"{name.lower()}.svgz",
-    }
-    for base_path in additional_paths:
-        if not base_path or base_path in seen_paths:
-            continue
-        seen_paths.add(base_path)
-        if not os.path.isdir(base_path):
-            continue
-        for root, _, files in os.walk(base_path):
-            for file in files:
-                if file.lower() in wanted_names:
-                    found_path = os.path.normpath(os.path.join(root, file))
-                    loadable_icon = make_loadable_icon(found_path)
-                    if loadable_icon:
-                        log_debug(f"Found icon in recursive search: {loadable_icon}")
-                        return loadable_icon
+    # Look the name up in the one-time directory index instead of re-walking the
+    # icon trees for every icon (the old per-icon os.walk was the startup stall).
+    # The path list is in the same order the sequential walk visited, so trying
+    # each through make_loadable_icon reproduces the old first-loadable match.
+    icon_index = _build_icon_index(additional_paths)
+    for found_path in icon_index.get(name.lower(), ()):
+        loadable_icon = make_loadable_icon(found_path)
+        if loadable_icon:
+            log_debug(f"Found icon in indexed search: {loadable_icon}")
+            return loadable_icon
 
     log_warning(f"Icon not found: {name}, using default icon: {default_icon}")
     return default_icon
 
 
 ICON_SEARCH_TIMEOUT = 10
+
+# Per-launch memo of resolved icons: the same name is looked up by both the
+# background pre-cache pass and the actual button build, so cache completed
+# results (timeouts are left uncached so they can be retried).
+_icon_result_cache = {}
+_icon_result_lock = threading.Lock()
+
 
 def findIconFromName1(name, default_icon=None):
     """
@@ -503,6 +570,13 @@ def findIconFromName1(name, default_icon=None):
         print(f"No icon name provided, using default icon: {default_icon}")
         return default_icon
         
+    # Reuse a previously-resolved result for this name (deterministic within a
+    # launch) instead of re-running the whole search.
+    cache_key = (name, default_icon)
+    with _icon_result_lock:
+        if cache_key in _icon_result_cache:
+            return _icon_result_cache[cache_key]
+
     print(f'\nLooking for icon: {name}...')
 
     result = [default_icon]
@@ -514,9 +588,12 @@ def findIconFromName1(name, default_icon=None):
     search_thread.join(ICON_SEARCH_TIMEOUT)
 
     if search_thread.is_alive():
+        # Transient timeout: don't cache, so a later lookup can retry.
         print(f"WARNING: Icon search for '{name}' timed out after {ICON_SEARCH_TIMEOUT}s, using default icon")
         return default_icon
 
+    with _icon_result_lock:
+        _icon_result_cache[cache_key] = result[0]
     return result[0]
 
     # This function is now handled by the new implementation above
@@ -565,10 +642,8 @@ def findIconFromName1(name, default_icon=None):
 
     #look in my own xpm dir, these are not modified dither etc
     b = Globals.xpmdir
-    cmd = f'find "{b}" -name "{basenameext}*" -print'
-    (stdout, stderr) = execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l = stdout.splitlines()
+    l = _find_name_prefix(b, basenameext)
+    if l:
         #c = Globals.cache
         print(f'found icon {l[0]}')
         #cachediconwithpath = copyToCacheAndGenCdeIcon(l[0], f'{basename}.png')
@@ -583,10 +658,8 @@ def findIconFromName1(name, default_icon=None):
     for b in icondirs:
         #uitgaan van een grotere levert een beter resultaat voor kleine icon na omlaag schalen
         #cmd=("""find {b} -name "{basenameext}*" -print|grep -E '64|72|96|128|256|scalable'""".format(**locals()))
-        cmd=("""find {b} -name "{basenameext}*" -print|grep -E '96|128|256|scalable'""".format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        if stdout:
-            l=stdout.splitlines()
+        l=[m for m in _find_name_prefix(b,basenameext) if re.search(r'96|128|256|scalable', m)]
+        if l:
             #c=Globals.cache
             if os.path.isfile(l[0]):
                 print('found icon  '+l[0])
@@ -595,10 +668,8 @@ def findIconFromName1(name, default_icon=None):
         #put in on efunc, larger ones first
     print('Trying smaller one...')
     for b in icondirs:
-        cmd=("""find {b} -name "{basenameext}*" -print|grep -E '48|64'""".format(**locals()))
-        (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-        if stdout:
-            l=stdout.splitlines()
+        l=[m for m in _find_name_prefix(b,basenameext) if re.search(r'48|64', m)]
+        if l:
             #c=Globals.cache
             if os.path.isfile(l[0]):
                 print('found icon  '+l[0])
@@ -619,10 +690,8 @@ def findIconFromName1(name, default_icon=None):
                     log_debug(f"Found icon in additional location: {found_path}")
                     return found_path
     print('looking in pixmap dir')
-    cmd=("""find {pixmapdir} -name "{basenameext}*" -print""".format(**locals()))
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l=stdout.splitlines()
+    l=_find_name_prefix(pixmapdir, basenameext)
+    if l:
         #c=Globals.cache
         if os.path.isfile(l[0]):
             print('found icon  '+l[0])
@@ -632,11 +701,11 @@ def findIconFromName1(name, default_icon=None):
     #search everything. maybe step through result with 'identify' later
     print('NOTHING... search the entire system now using locate...')
     if which('locate'):
-        for e in extensions: #here we need grep of extensions, because non img results are also in the 'locate' 
-            cmd=("""locate {basenameext}|grep icon|grep -i {e}""".format(**locals()))
-            (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-            if stdout:
-                l=stdout.splitlines()
+        for e in extensions: #here we need grep of extensions, because non img results are also in the 'locate'
+            #was: locate {basenameext}|grep icon|grep -i {e}  — argv locate + Python filter (no shell)
+            (stdout,stderr)=run_capture_oe(['locate', basenameext])
+            l=[x for x in stdout.splitlines() if 'icon' in x and e.lower() in x.lower()]
+            if l:
                 #c=Globals.cache
                 ####this search original eg 'xterm' couldnt be found, so maybe chooses 'xterm-color.png'
                 ####so for quick, make copy of that with name xterm in cache
@@ -651,10 +720,8 @@ def findIconFromName1(name, default_icon=None):
 
     highcontrastdir=os.path.join(platform_utils.get_system_share(), 'icons', 'HighContrast')
     print('looking in the eye wateringly ugly HighContrast directory, a last resort.')
-    cmd=("""find {highcontrastdir} -name "{basenameext}*" -print""".format(**locals()))
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-    if stdout:
-        l=stdout.splitlines()
+    l=_find_name_prefix(highcontrastdir, basenameext)
+    if l:
         #c=Globals.cache
         if os.path.isfile(l[0]):
             print('found icon  '+l[0])
@@ -722,10 +789,21 @@ def cacheIcons():
 
     drawerdir=Globals.drawerdir
     print(drawerdir)
-    cmd="""
-    grep desktop {drawerdir}/*
-    """.format(**locals())
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
+    #was: grep desktop {drawerdir}/*  — read the drawer files in Python and keep
+    #lines containing "desktop", in grep's "filename:line" format so the re.sub
+    #below still strips the filename prefix.
+    grepped=[]
+    for _f in sorted(glob(os.path.join(drawerdir,'*'))):
+        if not os.path.isfile(_f):
+            continue
+        try:
+            with open(_f,'r',encoding='utf-8',errors='replace') as _fh:
+                for _ln in _fh:
+                    if 'desktop' in _ln:
+                        grepped.append(_f+':'+_ln.rstrip('\n'))
+        except OSError:
+            pass
+    stdout='\n'.join(grepped)
 
     for desktopfile in stdout.splitlines():
         desktopfile=re.sub('^.*:',"",desktopfile)

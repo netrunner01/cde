@@ -27,7 +27,7 @@ import sys
 import pytest
 
 LEGACY_SCRIPTS = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "legacy", "cde", "scripts")
+    os.path.join(os.path.dirname(__file__), "..", "scripts")
 )
 
 

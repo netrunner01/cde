@@ -23,6 +23,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 import Globals
 from functools import partial
 import WorkspaceFuncs
+import process_launch
 import os
 from xdg import DesktopEntry
 from ColorFun import *
@@ -60,7 +61,7 @@ class Drawer(QtWidgets.QWidget):
         self.addEntriesFromDrawerFile()
         #always include copy of the 'app manager' for finding/adding apps
         #but dont save that one to the drawerfile
-        appmanager=self.mainwindow.findAppBrowser()
+        appmanager=process_launch.findAppBrowser()
         ex=DrawerEntry1(appmanager,self.opts,self)
         ex.noSave=True
         d=DrawerEntryHBorderSpacer(9,'bottom',self)
@@ -185,7 +186,7 @@ class Drawer(QtWidgets.QWidget):
                 self.closeDrawer()
             if modifiers == QtCore.Qt.ControlModifier:
                 if event.key()==67:#ctrl-c
-                    self.mainwindow.exitProgram()
+                    process_launch.exitProgram()
             event.accept()
         else:
             event.ignore()

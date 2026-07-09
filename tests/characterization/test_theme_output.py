@@ -22,7 +22,7 @@ from _legacy_env import REPO, setup_theme_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOLDEN_FILE = os.path.join(HERE, "golden", "theme_output.json")
-PALETTE_DIR = os.path.join(REPO, "legacy", "cde", "palettes")
+PALETTE_DIR = os.path.join(REPO, "palettes")
 
 
 @pytest.fixture(scope="module")

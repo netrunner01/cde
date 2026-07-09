@@ -35,7 +35,7 @@ import types
 from _legacy_env import REPO, setup_theme_env
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PALETTE_DIR = os.path.join(REPO, "legacy", "cde", "palettes")
+PALETTE_DIR = os.path.join(REPO, "palettes")
 GOLDEN_DIR = os.path.join(HERE, "golden")
 GOLDEN_FILE = os.path.join(GOLDEN_DIR, "theme_output.json")
 

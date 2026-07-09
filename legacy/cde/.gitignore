@@ -1,8 +1,0 @@
-.env
-.env.*
-__pycache__/
-.venv/
-venv/
-*.pyc
-.idea/
-.vscode/

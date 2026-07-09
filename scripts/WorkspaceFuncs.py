@@ -22,6 +22,7 @@
 #import subprocess
 import os,sys
 import re
+import shlex
 try:
     from ewmh import EWMH
     ewmh = EWMH()
@@ -166,21 +167,19 @@ def get_home_dir():
 #and removes 'dummypid' from blnkerlist
 def findPidAddToBlinkerList(command):
     #if command=='google-chrome-stable':command='chrome'#hmm doesnt seem tow ork try some other time
-    cmd="""
-    ps --sort=start_time uxa|grep {command}
-    """.format(**locals())
-    #output=subprocess.check_output(cmd, shell=True, universal_newlines=True)
-    output=execWSysLibsStdO(cmd)
-    lines=output.splitlines()
-    if len(lines)==2:
+    # Phase 2: run `ps` without a shell and filter in Python — was `ps|grep`
+    # under shell=True (SEC-001). Substring match => no shell/regex injection.
+    output=run_capture(['ps', '--sort=start_time', 'uxa'])
+    lines=[l for l in output.splitlines() if command in l]
+    if not lines:
         print('findPidAddToBlinkerList no worke leave for now')
         #google-chrome-stable couples to some other process or somehting or it is just
         #a script that launches another executable. So leave for now. Maybe add a list of
         #other options here to try and find the correct one eg for google-chrome-stable look for 'chrome'
     else:
-        #output contains newest occurrences of command in ps on the bottom. But last 2 occurrences are
-        #the ps command itself and the grep ! So third from last is the command we are looking for.
-        line=lines[-3]
+        #ps is sorted by start_time ascending, so the newest match is the last line.
+        #(No ps/grep pipeline processes to skip anymore, unlike the old shell version.)
+        line=lines[-1]
         words=line.split()
         pidIHope=int(words[1])#should be int  for updateBlinkerList
         Globals.blinkerList.append(pidIHope)
@@ -214,16 +213,16 @@ def Run(command,desktopentrypath=None):
         #xdg-open doesnt work consistently on all systems. Sometimes it just opens the .desktop file
         #in a text editor. So use gtk-launch for now. But this doesnt accept the full path
         desktopentrybase=os.path.basename(desktopentrypath)
-        cmd='gtk-launch '+desktopentrybase 
+        cmd=['gtk-launch', desktopentrybase]   # argv, shell=False
     else:
-        #if it is a plain command only, ie Run(command), just exec
-        cmd=command
+        #if it is a plain command only, ie Run(command), just exec (tokenize, no shell)
+        cmd=shlex.split(command) if command else []
 
     if cmd:
         p=None
         try:
-            print('TRYING TO RUN "'+str(cmd)+'"')
-            p = execWSysLibNonBlock(cmd)
+            print('TRYING TO RUN "'+' '.join(cmd)+'"')
+            p = run_bg(cmd)
         except OSError as e:
             print("Execution failed:", e, file=sys.stderr)
 
@@ -272,26 +271,26 @@ def RunDesktopEntry(desktopentrypath):
     # Special handling for Orage calendar - fall back to system default calendar if not available
     if 'orage' in desktopentrypath.lower() and not which('orage'):
         print("Orage not found, trying to use system default calendar application")
-        cmd = 'xdg-open "calendar:"'
+        cmd = ['xdg-open', 'calendar:']   # argv, shell=False (Phase 2: was a bare string)
     # Use gtk-launch if available
     elif which('gtk-launch'):
         desktopentrybase=os.path.basename(desktopentrypath)
-        cmd='gtk-launch '+desktopentrybase 
+        cmd=['gtk-launch', desktopentrybase]   # argv, shell=False
     else:
-        #if gtk-launch is not on system, use command that was attempted to extract from desktopentry file
-        cmd=command
-    
+        #if gtk-launch is not on system, use command extracted from desktopentry (tokenize, no shell)
+        cmd=shlex.split(command) if command else []
+
     p=None
     try:
-        print('TRYING TO RUN "'+str(cmd)+'"')
-        p = execWSysLibNonBlock(cmd)
+        print('TRYING TO RUN "'+' '.join(cmd)+'"')
+        p = run_bg(cmd)
     except OSError as e:
         print("Execution failed:", e, file=sys.stderr)
         # If the command failed and we're trying to run Orage, try the system default calendar'
-        if 'orage' in cmd.lower():
+        if 'orage' in ' '.join(cmd).lower():
             try:
                 print("Falling back to system default calendar application")
-                p = execWSysLibNonBlock('xdg-open "calendar:"')
+                p = run_bg(['xdg-open', 'calendar:'])
             except OSError as e2:
                 print("Also failed to open system calendar:", e2, file=sys.stderr)
     if p:

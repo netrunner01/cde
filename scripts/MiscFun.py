@@ -34,39 +34,70 @@ pip_env = os.environ.copy()
 if 'LD_LIBRARY_PATH' in pip_env:
     pip_env.pop('LD_LIBRARY_PATH')
 
-#NON BLOCKING
-#(stdout,stderr)=execWSysLibsNonBlckStdOE(cmd)
-#return stdout and stderr
+# Phase 2 (shell-hardening): all three of these run an argv LIST with
+# shell=False, so no metacharacter in an interpolated path can ever be
+# interpreted by a shell. Callers must pass a list of tokens, e.g.
+#   run_capture_oe(['find', pixmapdir, '-name', pattern])
+# not a string. This closes the CWE-78 command-injection class
+# (SEC-001/002/003/004/008). The pip_env (LD_LIBRARY_PATH stripped) is preserved
+# because PyInstaller builds need external commands to use system libraries.
 
-def execWSysLibsNonBlckStdOE(cmd):
-    out = subprocess.Popen(cmd, shell=True,stdin=subprocess.PIPE, stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=pip_env, universal_newlines=True)
+
+def _as_argv(cmd, caller):
+    """Guard: reject the old string-command contract loudly. Every caller was
+    migrated to pass a list; a stray string would silently break word-splitting."""
+    if isinstance(cmd, (list, tuple)):
+        return list(cmd)
+    raise TypeError(
+        f"{caller}() now requires an argv list, got str: {cmd!r}. "
+        "Build a token list (shell=False) instead of a shell string."
+    )
+
+
+# NON BLOCKING — returns (stdout, stderr); never raises on nonzero exit.
+# A missing executable is reported as ('', <error>) rather than raising, so
+# callers that probe for optional commands (cmdExists, convertVersion, the
+# ColorFun icon search) keep the tolerance the old shell=True form gave them
+# (a missing command under a shell just returned 127 + a stderr message).
+# (was execWSysLibsNonBlckStdOE)
+def run_capture_oe(cmd):
+    argv = _as_argv(cmd, "run_capture_oe")
+    try:
+        out = subprocess.Popen(
+            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env=pip_env, universal_newlines=True,
+        )
+    except OSError as e:
+        return ('', str(e))
     (stdout, stderr) = out.communicate()
-    return (stdout,stderr)
+    return (stdout, stderr)
 
-#NON BLOCKING
-    #popen returns a Popen object.
-#p=execWSysLibNonBlock(cmd)
-#(stdout,stderr)=p.communicate()
-#return subprocess obj
 
-def execWSysLibNonBlock(cmd):
-    try: 
-        p=subprocess.Popen(cmd, shell=True,stdin=subprocess.PIPE, stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=pip_env, universal_newlines=True)
-    except OSError as e: 
-        #this doesnt seem to work
-        print(cmd)
+# NON BLOCKING — returns the Popen object (fire-and-forget style callers).
+# (was execWSysLibNonBlock)
+def run_bg(cmd):
+    argv = _as_argv(cmd, "run_bg")
+    try:
+        p = subprocess.Popen(
+            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env=pip_env, universal_newlines=True,
+        )
+    except OSError as e:
+        print(argv)
         print('!!!!!!!!!!!!!!!!!!!subprocess ERROR!!!!!!!!!!!!!!!!!!!!!!!')
-        print(e.output)
-        p=''
+        print(e)
+        p = ''
     return p
 
-#BLOCKING
-#check_output returns the output of the command execution.
-#return stdout
 
-def execWSysLibsStdO(cmd):
-    print(cmd)
-    output=subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True, env=pip_env, universal_newlines=True)
+# BLOCKING — returns stdout; raises CalledProcessError on nonzero (like check_output).
+# (was execWSysLibsStdO)
+def run_capture(cmd):
+    argv = _as_argv(cmd, "run_capture")
+    print(argv)
+    output = subprocess.check_output(
+        argv, stderr=subprocess.STDOUT, env=pip_env, universal_newlines=True,
+    )
     print(output)
     return output
 

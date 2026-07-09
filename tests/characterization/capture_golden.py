@@ -42,7 +42,7 @@ from _legacy_env import LEGACY_SCRIPTS, REPO, ensure_importable, load_motifcolor
 
 # --- locate the repo and the legacy source ---------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__))
-PALETTE_DIR = os.path.join(REPO, "legacy", "cde", "palettes")
+PALETTE_DIR = os.path.join(REPO, "palettes")
 GOLDEN_DIR = os.path.join(HERE, "golden")
 GOLDEN_FILE = os.path.join(GOLDEN_DIR, "color_derivation.json")
 

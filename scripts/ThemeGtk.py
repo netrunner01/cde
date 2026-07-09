@@ -31,6 +31,7 @@ import XfceDecor
 import MotifColors
 import Globals
 from MiscFun import *
+from imaging import replaceColorsInPixmap  # canonical copy (Phase 5 dedup)
 
 #GENGTKRC2#######################################################
 #generates only the color definitions cdecolors.rc
@@ -176,12 +177,8 @@ def gengtk3colors(filename,opts):
 
 
 
-def replaceColorsInPixmap(pixmap,fromcolor,tocolor):
-        mask = pixmap.createMaskFromColor(QtGui.QColor(fromcolor), QtCore.Qt.MaskOutColor)
-        p = QtGui.QPainter(pixmap)
-        p.setPen(QtGui.QColor(tocolor))
-        p.drawPixmap(pixmap.rect(), mask, mask.rect())
-        p.end()
+# replaceColorsInPixmap moved to imaging.py (Phase 5 dedup); was a byte-identical
+# local copy. Imported at the top of this module.
 
 
 #def gengtkrc(filename,palettefile,n):
@@ -275,10 +272,7 @@ def updateThemeImages(opts):
 
 
 def init():
-    cmd="""
-    xfconf-query -c xsettings -p /Net/ThemeName -s "cdetheme"
-    """
-    execWSysLibNonBlock(cmd)
+    run_bg(['xfconf-query', '-c', 'xsettings', '-p', '/Net/ThemeName', '-s', 'cdetheme'])
 
 
 #GENGTKRC4 CSS #######################################################

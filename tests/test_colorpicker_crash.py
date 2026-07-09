@@ -22,7 +22,7 @@ import sys
 import pytest
 
 SCRIPTS = os.path.normpath(
-    os.path.join(os.path.dirname(__file__), "..", "legacy", "cde", "scripts")
+    os.path.join(os.path.dirname(__file__), "..", "scripts")
 )
 SRC = os.path.join(SCRIPTS, "ColorDialog.py")
 

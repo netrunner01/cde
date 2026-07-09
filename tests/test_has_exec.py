@@ -27,7 +27,7 @@ import sys
 import pytest
 
 LEGACY_SCRIPTS = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "legacy", "cde", "scripts")
+    os.path.join(os.path.dirname(__file__), "..", "scripts")
 )
 if LEGACY_SCRIPTS not in sys.path:
     sys.path.insert(0, LEGACY_SCRIPTS)

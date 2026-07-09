@@ -7,7 +7,7 @@
 #   colors.py which has no apt package:
 #     apt install python3-pyqt5 python3-pil python3-yaml python3-xdg python3-xlib
 #     pip3 install colors.py --break-system-packages
-#   See README.txt "Termux" section for full setup instructions.
+#   See README.md "Android via Termux" section for full setup instructions.
 
 # Core GUI Framework
 # Termux/proot: apt install python3-pyqt5
@@ -15,7 +15,7 @@ PyQt5>=5.15.0
 
 # Image Processing
 # Termux/proot: apt install python3-pil
-Pillow>=8.0.0
+Pillow>=10.3.0
 
 # Color Utilities (provides 'colors' module with hsv, hex)
 # https://github.com/mattrobenolt/colors.py — latest PyPI version is 0.2.2

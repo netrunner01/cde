@@ -136,6 +136,8 @@ except ImportError:
     from PyQt5 import sip
 import os.path
 import re
+import glob
+import shutil
 from xdg import DesktopEntry
 import subprocess
 from pprint import pprint
@@ -144,12 +146,13 @@ from HelpDialog import HelpDialog
 from MotifColors import readMotifColors2, colorize_bg
 from MiscFun import *
 import shutil
-import tempfile
-import glob
 from SpritesResourcex import spriteLWHXY
 import ThemeGtk
 from Theme import Theme
 import GenDefaultDrawersAndLayout
+from config_discovery import findConfigDir, findConfigFile1
+from imaging import colorMap, replaceColorsInPixmap
+from process_launch import restartPanel, exitProgram, findAppBrowser
 
 
 
@@ -450,58 +453,8 @@ class CdePanel(QtWidgets.QWidget):
         
     # RESOURCE IMAGES AND COLORS ###########################################################
 
-    def colorMap(self,panelColor):
-        panelColor=str(panelColor)
-        return [                #identify -verbose resourcex.png:               #./motifcolors 8 Broica.dp:
-            #['#000100',''],             #0: (  0,  1,  0) #000100 srgb(0,1,0)         #bg_color_1 #ed00a8007000
-            #['#1600FF',''],             #1: ( 22,  0,255) #1600FF srgb(22,0,255)      #fg_color_1 #ffffffffffff
-            #['#20211F',''],             #2: ( 32, 33, 31) #20211F srgb(32,33,31)      #sel_color_1 #c9738ecc5f33
-            #['#FF0000',''],             #3: (255,  0,  0) #FF0000 red                 #ts_color_1 #f7cbda02c1d5
-            #['#204955',''],             #4: ( 32, 73, 85) #204955 srgb(32,73,85)      #bs_color_1 #7f2e5a273c1a
-            ['#414240','bs_color_2'],   #5: ( 65, 66, 64) #414240 srgb(65,66,64)       #bg_color_2 #9900991b99fe
-            #['#5C4549',''],             #6: ( 92, 69, 73) #5C4549 srgb(92,69,73)      #fg_color_2 #ffffffffffff
-            #['#FD05FF',''],             #7: (253,  5,255) #FD05FF srgb(253,5,255)     #sel_color_2 #820c822382e4
-            ['#464D54','bs_color_3'],   #8: ( 70, 77, 84) #464D54 srgb(70,77,84)       #ts_color_2 #d2aad2b6d31a
-            ['#4D4F4C','bs_color_2'],   #9: ( 77, 79, 76) #4D4F4C srgb(77,79,76)       #bs_color_2 #4f864f94500a
-            ['#7C5939','bs_color_1'],  #10: (124, 89, 57) #7C5939 srgb(124,89,57)      #bg_color_3 #89559808aa00
-            #['#68615B','bs_color_5'],  #11: (104, 97, 91) #68615B srgb(104,97,91)      #fg_color_3 #ffffffffffff
-            ['#68615B','bs_color_'+panelColor],  #11: (104, 97, 91) #68615B srgb(104,97,91)      #fg_color_3 #ffffffffffff
-            #['#626461',''],            #12: ( 98,100, 97) #626461 srgb(98,100,97)     #sel_color_3 #74bb813a9080
-            ['#3B7C8C','sel_color_6'], #13: ( 59,124,140) #3B7C8C srgb(59,124,140)     #ts_color_3 #cbb8d232da1c
-            #['#727471',''],            #14: (114,116,113) #727471 srgb(114,116,113)   #bs_color_3 #47444ee55838
-            ['#818380','sel_color_2'], #15: (129,131,128) #818380 srgb(129,131,128)    #bg_color_4 #68006f008200
-            #['#4B92A7',''],            #16: ( 75,146,167) #4B92A7 srgb(75,146,167)    #fg_color_4 #ffffffffffff
-            #['#B8878C',''],            #17: (184,135,140) #B8878C srgb(184,135,140)   #sel_color_4 #58665e596e80
-            #['#929491',''],            #18: (146,148,145) #929491 srgb(146,148,145)   #ts_color_4 #bac4bdf4c69b
-            ['#8998AB','bg_color_3'],  #19: (137,152,171) #8998AB srgb(137,152,171)    #bs_color_4 #32dc36493f93
-            ['#979996','bg_color_2'],  #20: (151,153,150) #979996 srgb(151,153,150)    #bg_color_5 #c600b2d2a87e
-            #['#A9988D','sel_color_5'], #21: (169,152,141) #A9988D srgb(169,152,141)    #fg_color_5 #000000000000
-            ['#A9988D','sel_color_'+panelColor], #21: (169,152,141) #A9988D srgb(169,152,141)    #fg_color_5 #000000000000
-            #['#ABADAA',''],            #22: (171,173,170) #ABADAA srgb(171,173,170)   #sel_color_5 #a84c97ff8f37
-            ['#EDA86E','bg_color_1'],  #23: (237,168,110) #EDA86E srgb(237,168,110)    #ts_color_5 #e720dee6da78
-            #['#C5B3A8','bg_color_5'],  #24: (197,179,168) #C5B3A8 srgb(197,179,168)    #bs_color_5 #6b6160fb5b61
-            ['#C5B3A8','bg_color_'+panelColor],  #24: (197,179,168) #C5B3A8 srgb(197,179,168)    #bs_color_5 #6b6160fb5b61
-            #['#0CFF00',''],            #25: ( 12,255,  0) #0CFF00 srgb(12,255,0)      #bg_color_6 #49009200a700
-            #['#BBBDBA',''],            #26: (187,189,186) #BBBDBA srgb(187,189,186)   #fg_color_6 #ffffffffffff
-            ['#ABCFD8','ts_color_6'],  #27: (171,207,216) #ABCFD8 srgb(171,207,216)    #sel_color_6 #3e0c7c198df3
-            #['#00FFFF',''],            #28: (  0,255,255) #00FFFF cyan                #ts_color_6 #ada7ce80d7f3
-            #['#DEC9CC',''],            #29: (222,201,204) #DEC9CC srgb(222,201,204)   #bs_color_6 #248149035383
-            ['#C9D1DA','ts_color_3'],  #30: (201,209,218) #C9D1DA srgb(201,209,218)    #bg_color_7 #b70087008d00
-            ['#CDD2D5','ts_color_2'],  #31: (205,210,213) #CDD2D5 srgb(205,210,213)    #fg_color_7 #ffffffffffff
-            ['#FAD9BE','ts_color_1'],  #32: (250,217,190) #FAD9BE srgb(250,217,190)    #sel_color_7 #9b8c72c077d9
-            #['#DDDFDC',''],            #33: (221,223,220) #DDDFDC srgb(221,223,220)   #ts_color_7 #dfd6cab1cd56
-            ['#E7DED7','ts_color_'+panelColor],            #34: (231,222,215) #E7DED7 srgb(231,222,215)   #bs_color_7 #5ef8460f492c
-            #['#FFFF01',''],            #35: (255,255,  1) #FFFF01 srgb(255,255,1)     #bg_color_8 #938eab73bf00
-            #['#FEFFFC',''],            #36: (254,255,252) #FEFFFC srgb(254,255,252)   #fg_color_8 #ffffffffffff
-            #['#C5B3A8','']             #37: (197,179,168) #C5B3A8 srgb(197,179,168)   #sel_color_8 #7d6b91bba259
-        ]                                                                              #ts_color_8 #d0f0db4ee3ca
-                                                                                       #bs_color_8 #4e845b3b65a2
-    def replaceColorsInPixmap(self,pixmap,fromcolor,tocolor):
-            mask = pixmap.createMaskFromColor(QtGui.QColor(fromcolor), QtCore.Qt.MaskOutColor)
-            p = QtGui.QPainter(pixmap)
-            p.setPen(QtGui.QColor(tocolor))
-            p.drawPixmap(pixmap.rect(), mask, mask.rect())
-            p.end()
+    # colorMap / replaceColorsInPixmap moved to imaging.py (Phase 4);
+    # imported at top. initUpdateResourceImgs (below) stays on the widget.
 
     #all buttons and backround sit in single resourcePng. A copy of this is colored and sharpened/contrastmodified here
     #to use, actual buttons and backgrounds.  Used both for initialization and update
@@ -512,11 +465,11 @@ class CdePanel(QtWidgets.QWidget):
         tmppixmap=QtGui.QPixmap(self.resourcePng)
             #replace colors with cde/motif color palette Note: color mapping has to be done first because sharpening etc
             #changes the color palette so no 1-1 correspondence to motif color theme can be made anymore
-        colormap=self.colorMap(self.opts.panelcolor)
+        colormap=colorMap(self.opts.panelcolor)
         for i in range(len(colormap)):
             fromcolor=colormap[i][0] #['#464D54','bs_color_3']
             tocolor=motifcolors[colormap[i][1]]#motifcolors[ts_color_4]=#72ab84
-            self.replaceColorsInPixmap(tmppixmap,fromcolor,tocolor)
+            replaceColorsInPixmap(tmppixmap,fromcolor,tocolor)
         # apply sharpening etc to resource img
         tmppixmap=convertPixmap(tmppixmap,1,1,self.opts.saturation,self.opts.sharp)
             #finally crop out the individual sprites and store in IMG[key] = IMG[pager-button-1] etc for global usage by
@@ -542,11 +495,11 @@ class CdePanel(QtWidgets.QWidget):
                 tmppixmap=QtGui.QPixmap(pbsrc[key])
                 #(this is the area surrounding the actual button:)
                 #self.replaceColorsInPixmap(tmppixmap,'#C5B3A8',motifcolors['bg_color_5'])
-                self.replaceColorsInPixmap(tmppixmap,'#C5B3A8',motifcolors['bg_color_'+str(self.opts.panelcolor)])
+                replaceColorsInPixmap(tmppixmap,'#C5B3A8',motifcolors['bg_color_'+str(self.opts.panelcolor)])
                 #(here button itself:
-                self.replaceColorsInPixmap(tmppixmap,'#8998AB',motifcolors['bg_color_'+str(wscol)])
-                self.replaceColorsInPixmap(tmppixmap,'#464D54',motifcolors['bs_color_'+str(wscol)])
-                self.replaceColorsInPixmap(tmppixmap,'#C9D1DA',motifcolors['ts_color_'+str(wscol)])
+                replaceColorsInPixmap(tmppixmap,'#8998AB',motifcolors['bg_color_'+str(wscol)])
+                replaceColorsInPixmap(tmppixmap,'#464D54',motifcolors['bs_color_'+str(wscol)])
+                replaceColorsInPixmap(tmppixmap,'#C9D1DA',motifcolors['ts_color_'+str(wscol)])
                 #label must be inserted here so it will also sharpen/soften workspace label font size workspace font size fontsize
                 #same because size of panel is constant sharpen etc.  uses PIL. can of worms see above 
                 drawTextOnPixmap(wl[n],self.opts.workspacebuttonfontsize,.1,0.05,tmppixmap,self.opts)
@@ -696,8 +649,8 @@ class CdePanel(QtWidgets.QWidget):
         layoutfile=os.path.normpath(os.path.join(Globals.configdir,'layout'))
         backup=layoutfile+'.backup'
         print('Copying old layout file to '+backup)
-        cmd='cp'+' '+layoutfile+' '+backup
-        execWSysLibsStdO(cmd)
+        if os.path.isfile(layoutfile):
+            shutil.copyfile(layoutfile, backup)
         print('SAVING LAYOUT TO FILE '+layoutfile)
         buttontype=''
         app='NOAPP'
@@ -917,9 +870,9 @@ class CdePanel(QtWidgets.QWidget):
             #control key pressed
             elif modifiers == QtCore.Qt.ControlModifier:
                 if event.key()==67:#ctrl-c
-                    self.exitProgram()
+                    exitProgram()
                 if event.key()==82:#ctrl-c
-                    self.restartPanel()
+                    restartPanel()
             event.accept()
         else:
             event.ignore()
@@ -1084,9 +1037,9 @@ class CdePanel(QtWidgets.QWidget):
         if action == reposition:
             self.positionBottomCenter()
         if action == restartpanel:
-            self.restartPanel()
+            restartPanel()
         if action == quitpanel:
-            self.exitProgram()
+            exitProgram()
         if action == helpme:
             self.openHelpDialog()
         if action == configure:
@@ -1120,13 +1073,7 @@ class CdePanel(QtWidgets.QWidget):
         self.activateWindow()
         self.raise_()
 
-    def restartPanel(self):
-        #deze werkt niet..
-        #execWSysLibNonBlock(sys.argv[0])
-        subprocess.Popen([sys.argv[0]], universal_newlines=True)
-        os.kill(os.getpid(), signal.SIGINT)
-        sys.exit(0)
-        return
+    # restartPanel moved to process_launch.py (Phase 4); imported at top.
 
 
     def openHelpDialog(self):
@@ -1284,18 +1231,17 @@ class CdePanel(QtWidgets.QWidget):
         #self.saveLayout()
     #hiery debug this
     def newDrawerFile(self):
-        appmanager=self.findAppBrowser()
+        appmanager=findAppBrowser()
         drawerdir=Globals.drawerdir
-        cmd='ls -v '+drawerdir+'/Drawer*'
-        lines=execWSysLibsStdO(cmd).splitlines()
-        lastline=lines[len(lines)-1]
-        match=re.search(r'Drawer(\d+)',lastline)
-        N=int(match.group(1))+1
-        newdrawerfile=re.sub(r'Drawer(\d+)','Drawer'+str(N),lastline)
-        cmd='touch '+newdrawerfile
-        #cmd="""echo '{appmanager}' > '{newdrawerfile}' """.format(**locals())
+        #was: ls -v {drawerdir}/Drawer*  then touch the next number. Now pure
+        #Python: highest existing DrawerN + 1 (also fixes the crash when none exist).
+        existing=glob.glob(os.path.join(drawerdir,'Drawer*'))
+        nums=[int(m.group(1)) for f in existing
+              for m in [re.search(r'Drawer(\d+)$', os.path.basename(f))] if m]
+        N=(max(nums)+1) if nums else 1
+        newdrawerfile=os.path.join(drawerdir,'Drawer'+str(N))
         print(newdrawerfile)
-        execWSysLibsStdO(cmd)
+        open(newdrawerfile,'a',encoding='utf-8').close()   # touch
         return newdrawerfile
     def newDrawerButton(self,b,drawerfile):
     #def newDrawerButton(self,b):
@@ -1624,10 +1570,7 @@ class CdePanel(QtWidgets.QWidget):
 
     # HELPER FUNCTIONS #################################################################
 
-    def exitProgram(self): 
-        #just exit all thread man
-        os.kill(os.getpid(), signal.SIGINT)
-        sys.exit()
+    # exitProgram moved to process_launch.py (Phase 4); imported at top.
 
     #is this focus?
     def activateAllWindows(self):
@@ -1756,20 +1699,7 @@ class CdePanel(QtWidgets.QWidget):
     #to that location. Apps can then be dragged and dropped into the panel
     #new cdepanel-app-manager.desktop will be generated and put in configdir
     #this will launch the found filebrowser with /usr/share/applications, directory
-    def findAppBrowser(self):
-        _share = platform_utils.get_system_share()
-        _localapps = os.path.expanduser('~/.local/share/applications')
-        path=os.path.join(_share, 'applications')
-        alternatives=[os.path.join(_localapps, 'cdemotif-install-icon.desktop'),
-                    os.path.join(_localapps, 'cdemotif-appfinder.desktop'),
-                    os.path.join(_share, 'applications', 'xfce4-appfinder.desktop'),
-                    os.path.join(_share, 'applications', 'Thunar.desktop'),
-                    os.path.join(_share, 'applications', 'org.kde.dolphin.desktop')]
-        for a in alternatives:
-            if os.path.isfile(a):
-                desktopentrypath=a
-                break
-        return desktopentrypath
+    # findAppBrowser moved to process_launch.py (Phase 4); imported at top.
 
 
 
@@ -1777,131 +1707,8 @@ class CdePanel(QtWidgets.QWidget):
 
 
 
-#python solutions dont work nice
-#oh man man man 
-#if target exists: copy contents of source to target
-#if target not exist: copy 
-def cp_dir(source, target):
-    if os.path.isdir(target):
-        #without * it makes a new dir target/source and copies it here
-        cmd='cp -a '+source+'/* '+target
-        print(cmd)
-        execWSysLibsStdO(cmd)
-    else:
-        #this doesnt work if target already exist
-        shutil.copytree(source,target,symlinks=True)
-
-
-
-#install the bundled NsCDE icon theme (CDE-style freedesktop icon theme, GPL-3.0).
-#run on every launch, not just first run: existing users (config dir already present)
-#must still get the icon theme so apply_icons() in ThemeXfce can find it.
-#idempotent - only copies when the destination is missing.
-def installNsCDEIconTheme():
-    nscde_icon_src=os.path.normpath(os.path.join(Globals.cdethemedirsrc, 'icon_themes/NsCDE'))
-    nscde_icon_dst=os.path.normpath(os.path.join(os.path.expanduser("~"), '.local/share/icons/NsCDE'))
-    if not os.path.isdir(nscde_icon_src) or os.path.isdir(nscde_icon_dst):
-        return
-    print('Installing NsCDE icon theme to '+nscde_icon_dst)
-    #Copy into a temp dir next to the destination, then atomically rename it into
-    #place. os.rename is atomic within one filesystem, so an interrupted copy only
-    #ever leaves a partial temp dir - the real destination never appears
-    #half-installed, and the next launch simply retries.
-    dst_parent=os.path.dirname(nscde_icon_dst)
-    tmpdir=None
-    try:
-        os.makedirs(dst_parent, exist_ok=True)
-        #sweep any leftover temp dirs from a previously interrupted install
-        for stale in glob.glob(os.path.join(dst_parent, '.NsCDE.tmp-*')):
-            shutil.rmtree(stale, ignore_errors=True)
-        tmpdir=tempfile.mkdtemp(prefix='.NsCDE.tmp-', dir=dst_parent)
-        #copytree needs its target not to exist yet, so stage in a subdir
-        staging=os.path.join(tmpdir, 'NsCDE')
-        shutil.copytree(nscde_icon_src, staging, symlinks=True)
-        os.rename(staging, nscde_icon_dst)
-    except OSError as e:
-        print("Failed to install NsCDE icon theme: "+str(e), file=sys.stderr)
-    finally:
-        if tmpdir is not None:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-
-
-#configdir always in ~/.config/CdePanel
-def findConfigDir():
-    #install icon theme every launch (idempotent), independent of first-run config setup
-    installNsCDEIconTheme()
-
-    configdir=os.path.expanduser("~")+'/.config/CdePanel'
-    if os.path.isdir(configdir):
-        print('FOUND CONFIGDIR '+configdir)
-        #regenerate the launcher layout on demand: if 'layout' is missing (e.g. the
-        #user deleted it to pick up newly-installed or changed default apps), rebuild
-        #it from the installed apps. Leaves the config file and other state untouched.
-        layoutfile=os.path.join(configdir,'layout')
-        if not os.path.isfile(layoutfile):
-            print('No layout file in configdir; regenerating from installed apps')
-            GenDefaultDrawersAndLayout.generate(configdir, 12)
-        return configdir
-    print('NO CONFIGDIR FOUND. Trying to create '+configdir)
-
-    #SETTINGS FOR INITIAL RUN###############################################
-    #SETTINGS FOR INITIAL RUN###############################################
-    #SETTINGS FOR INITIAL RUN###############################################
-    #INITIAL SETUP IS DONE HERE.. MOVE TO DIFFERENT FUNC
-    
-    #install cdepanel configdir
-    #the src dir in the imei for pyinstaller--V
-    configdirsrc=os.path.normpath(os.path.join(Globals.cdethemedirsrc,'scripts/CdePanel'))
-    print('Trying to copy '+configdirsrc+' to '+configdir)
-    try:
-        #had some trouble with this, exited when there was a stale link
-        #shutil.copytree(configdirsrc,configdir,symlinks=True)
-        cp_dir(configdirsrc,configdir)
-    except OSError as e: 
-        print("Failed to create ~/config/CdePanel. Please install  manually...", e, file=sys.stderr)
-        sys.exit()
-
-    #install cdemotif*.desktop files
-    applicationsdirsrc=os.path.normpath(os.path.join(Globals.cdethemedirsrc, 'scripts/CdePanel/applications'))
-    applicationsdir=os.path.expanduser("~")+'/.local/share/applications'
-    print('Trying to copy '+applicationsdirsrc+' to '+applicationsdir)
-    try:
-        #shutil.copytree(applicationsdirsrc,applicationsdir,symlinks=True)
-        cp_dir(applicationsdirsrc,applicationsdir)
-    except OSError as e: 
-        print("Failed to install cdemotif applications. Please install manually...", e, file=sys.stderr)
-        sys.exit()
-
-    #install cdemotif*.png icons locally to fallback theme hicolor
-    
-    icondirsrc=os.path.normpath(os.path.join(Globals.cdethemedirsrc, 'scripts/CdePanel/xpm'))
-    icondir=os.path.expanduser("~")+'/.local/share/icons/hicolor/48x48/apps'
-    print('Trying to copy '+icondirsrc+' to '+icondir)
-    try:
-        #shutil.copytree(icondirsrc,icondir,symlinks=True)
-        cp_dir(icondirsrc,icondir)
-    except OSError as e: 
-        print("Failed to install cdemotif icons. Please install manually...", e, file=sys.stderr)
-        sys.exit()
-
-    #default drawers with apps from system
-    GenDefaultDrawersAndLayout.generate(configdir, 12)
-
-    return configdir
-
-
-
-
-
-#always use configfile 'config' in configdir
-def findConfigFile1():
-    tryconfigfile=os.path.normpath(os.path.join(Globals.configdir,'config'))
-    if os.path.isfile(tryconfigfile):
-        print('FOUND CONFIG FILE '+tryconfigfile)
-        return tryconfigfile
-    else: 
-        print('CONFIG FILE NOT FOUND '+configfile)
-        sys.exit()
+# config-dir / config-file discovery moved to config_discovery.py (Phase 4):
+# findConfigDir / findConfigFile1 / cp_dir. Imported near the top of this file.
 
     
 # MAIN PROGRAM #####################################################################
@@ -1929,9 +1736,8 @@ def showErrorMessageBox (messages):
 Globals.ld_library_path="/lib:/lib64:/usr"
 #hiery
 def cmdExists(cmd):
-    #test with --version appnded so that if cmd exists and works, stdout is nonzero #and stderr is ''
-    testcmd=cmd+' --version'
-    (stdout,stderr)=execWSysLibsNonBlckStdOE(testcmd)
+    #test with --version appended so that if cmd exists and works, stdout is nonzero #and stderr is ''
+    (stdout,stderr)=run_capture_oe([cmd, '--version'])
     if stdout:
         #sometimes there is some stderr info but not relevant so test for stdout first and if present, continue
         #.strip to remove newline because arguments have to be appended later
@@ -1941,7 +1747,7 @@ def cmdExists(cmd):
 
 def convertVersion():
     try:
-        (stdout,stderr)=execWSysLibsNonBlckStdOE('convert --version')
+        (stdout,stderr)=run_capture_oe(['convert', '--version'])
         # Look for version in various possible formats
         match = re.search(r'Version:?\s*(\d+)', stdout) or \
                 re.search(r'ImageMagick[^\d]*(\d+)', stdout) or \
