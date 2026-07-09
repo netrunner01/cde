@@ -6,7 +6,29 @@ launchers, drawers, a workspace switcher and a clock/calendar), coordinated
 **GTK 2/3/4 and XFWM4 themes**, editable **Motif colour palettes**, and a
 CDE‑style **icon theme**. Editing a palette regenerates the desktop theme live.
 
-> **Release:** v1.5.2 · **Platform:** X11 Linux (XFCE) · **Wayland is not supported**
+> **Release:** v1.5.3 (current) · **Platform:** X11 Linux (XFCE) · **Wayland is not supported**
+
+> [!WARNING]
+> ### 🚧 Roadmap & end of life — the upcoming v1.5.4 will be the final release
+>
+> **The current release is v1.5.3.** The next release, **v1.5.4**, is
+> **planned to be the last** — a **bug‑fix‑only** release that will roll up the
+> outstanding fixes for the v1.5.3 line and add no new features, maintained by
+> **netrunner01** solely to close out known bugs. **v1.5.4 has not been released
+> yet.** Once it ships, this project is **end‑of‑life** — no further releases,
+> fixes, or support.
+>
+> **➡️ File your bug reports now.** If something is broken,
+> [open an issue](https://github.com/netrunner01/cde/issues) **as soon as
+> possible** — only bugs reported *before* v1.5.4 can be fixed. Once it's out,
+> that's curtains.
+>
+> After v1.5.4 the project is yours: the license lets you **fork it and fix it
+> yourself**.
+>
+> **Interested in taking over as maintainer?** If you'd like to continue the
+> project past v1.5.4, email **aec-junk@mail.com** with the subject line
+> **`CDE- Maintainer Volunteer`**.
 
 ![CDE/Motif panel](cdetheme.png)
 
@@ -22,11 +44,10 @@ CDE‑style **icon theme**. Editing a palette regenerates the desktop theme live
 - [Building a standalone binary (optional)](#building-a-standalone-binary-optional)
 - [Platform support](#platform-support)
   - [X11 Linux / XFCE (primary)](#x11-linux--xfce-primary)
-  - [RHEL / CentOS 9](#rhel--centos-9)
   - [ARM (aarch64 / armv7l)](#arm-aarch64--armv7l)
   - [Android via Termux (experimental)](#android-via-termux-experimental)
 - [Troubleshooting](#troubleshooting)
-- [What's new in v1.5.2](#whats-new-in-v152)
+- [What's new in v1.5.3](#whats-new-in-v153)
 - [Credits & attribution](#credits--attribution)
 - [License](#license)
 - [Support](#support)
@@ -215,17 +236,7 @@ set `CDEPANEL_PREFER_SOURCE=1` to force source execution.
 ### X11 Linux / XFCE (primary)
 
 The primary and best‑supported target. Requires an X11 session and works best
-under XFCE. This release was validated on **RHEL 9.6 (X11, GNOME + XFCE)**.
-
-### RHEL / CentOS 9
-
-```bash
-sudo dnf install epel-release
-sudo dnf config-manager --set-enabled crb
-sudo dnf groupinstall "Xfce" "base-x"
-sudo dnf install python3 python3-pip python3-qt5 ImageMagick
-pip3 install -r requirements.txt
-```
+under XFCE. This release was tested on **Xubuntu (XFCE)**.
 
 ### ARM (aarch64 / armv7l)
 
@@ -329,8 +340,12 @@ apps and how to set a launcher by hand.
 
 ---
 
-## What's new in v1.5.2
+## What's new in v1.5.3
 
+- **Color‑scheme selection now works** — picking a colour scheme in the panel's
+  settings dialog was broken: the colour picker crashed on open because of a
+  PyQt4 signal API that was removed in PyQt5. It is fixed, so palettes can again
+  be chosen from the dialog — and the change now applies quickly.
 - **Calendar buttons** — the clock/date panel buttons now launch a calendar app,
   auto‑detected across desktops (XFCE Orage, GNOME Calendar, gsimplecal, …). A
   blocklist prevents non‑calendar apps (LibreOffice, editors, Thunderbird) that
@@ -349,7 +364,7 @@ apps and how to set a launcher by hand.
   panel becomes interactive, so apps launched immediately inherit CDE styling.
 - **NsCDE icon theme** bundled and installed on first run.
 - **`startpanel` robustness** — architecture detection; falls back to Python
-  source when a built binary fails (e.g. glibc mismatch on RHEL 9) or when the
+  source when a built binary fails (e.g. a glibc mismatch on an older distro) or when the
   source is newer than the binary (`CDEPANEL_PREFER_SOURCE=1` to force).
 - **Installer rewrite** (`install.py` v2.0) — correct paths and `--uninstall`.
 - **Python 3 / modern Qt & Pillow** — resolved PyQt5 deprecations across 15+
@@ -374,18 +389,43 @@ apps and how to set a launcher by hand.
 
 ## License
 
-No separate licence file is distributed with this package, and the repackager
-claims no ownership or authorship — all rights to the original work remain with
-Jos van Riswick and the upstream gnome‑look project referenced above. The bundled
-**NsCDE icon theme** is licensed separately under **GPL‑3.0**. If you intend to
-redistribute, consult the original upstream sources for their terms.
+This project is licensed under the **GNU General Public License, version 3 or
+later (GPL‑3.0‑or‑later)**. The complete licence text is in the
+[`LICENSE`](LICENSE) file, or online at
+<https://www.gnu.org/licenses/gpl-3.0.html>.
+
+> CDE / Motif Theme for XFCE & GTK
+> Copyright (C) 2026 Arthur Clark (netrunner01)
+>
+> This program is free software: you can redistribute it and/or modify it under
+> the terms of the GNU General Public License as published by the Free Software
+> Foundation, either version 3 of the License, or (at your option) any later
+> version. This program is distributed in the hope that it will be useful, but
+> WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+> FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+> details.
+
+This work builds on the original CDE/Motif theme by **Jos van Riswick**
+(published via [gnome‑look.org](https://www.gnome-look.org/p/1231025/)), whose
+author granted permission to fork, publish, and continue the project.
+
+The bundled **NsCDE icon theme** (`icon_themes/NsCDE/`) is a separate component
+distributed under its own **GPL‑3.0‑only** licence — see
+[`icon_themes/NsCDE/COPYING`](icon_themes/NsCDE/COPYING).
 
 ---
 
 ## Support
 
-This repackaged release is provided **as‑is, with no support from anyone**. The
-repackager is not the original developer and cannot answer questions about the
-theme, Python, GTK, or XFCE. The original author ceased maintenance and all
-support of the theme some years ago, so please do not direct questions to him.
-If you hit problems, please research them independently.
+**Bug reports are accepted until v1.5.4 ships** — please
+[open an issue](https://github.com/netrunner01/cde/issues) as early as possible
+(see the **End of life** notice at the top of this README). v1.5.4 will be a
+**bug‑fix‑only, final release** (not yet released); after it the project is **end‑of‑life** and
+provided **as‑is, with no further releases, fixes, or support** — you are free
+to fork it and continue it yourself.
+
+Even now, support is limited to **bugs in this theme**. The maintainer
+(**netrunner01**) is not the original developer and cannot answer general
+questions about Python, GTK, or XFCE — please research those independently. The original author ceased
+maintenance of the theme some years ago, so please do not direct questions to
+him.
