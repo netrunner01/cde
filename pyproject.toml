@@ -1,0 +1,55 @@
+# Project metadata for the CDE / Motif theme (PEP 621).
+#
+# This is a DESKTOP application + theme, not a pip library. It is installed with
+# `./install.py` and launched with `./startpanel` (see README.md) -- NOT via
+# `pip install`. This file exists to provide standard, discoverable project
+# metadata: version, SPDX license, dependencies, URLs, and classifiers.
+#
+# `py-modules = []` below intentionally disables setuptools package
+# auto-discovery, so any `python -m build` / `pip install .` produces a clean
+# metadata-only artifact instead of trying to package the flat scripts/ tree
+# (whose modules are imported as top-level names and would collide in
+# site-packages). Keep `version` in sync with the `#VER` string in
+# scripts/cdepanel.py.
+
+[project]
+name = "cde-theme"
+version = "1.5.3"
+description = "A CDE / Motif look-and-feel for XFCE and GTK on X11 Linux: front panel, GTK/XFWM themes, Motif palettes, and a CDE-style icon theme."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "netrunner01" }]
+maintainers = [{ name = "netrunner01" }]
+keywords = ["cde", "motif", "xfce", "gtk", "theme", "desktop", "x11", "panel"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Desktop Environment :: Window Managers",
+    "Topic :: Desktop Environment :: Themes",
+]
+dependencies = [
+    "PyQt5>=5.15.0",
+    "Pillow>=10.3.0",
+    "colors.py>=0.2.0",
+    "pyxdg>=0.27",
+    "python-xlib>=0.31",
+    "PyYAML>=5.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/netrunner01/cde"
+Repository = "https://github.com/netrunner01/cde"
+Issues = "https://github.com/netrunner01/cde/issues"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Metadata-only: do not auto-discover/package the flat scripts/ tree.
+py-modules = []
