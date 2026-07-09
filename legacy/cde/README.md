@@ -143,6 +143,50 @@ freedesktop category. You can also create your own drawers by copying a file in
 Changes regenerate the GTK 2/3/4 and XFWM4 theme files so the whole desktop stays
 in sync.
 
+### Default applications and detection
+
+The panel builds its launchers and drawers by scanning the applications
+installed on your system and, where it can, by reading your desktop's
+**default‑application** settings — the web browser, file manager, terminal, and
+the calendar app used by the clock/date buttons.
+
+This detection is **best‑effort**. The panel checks the common, standards‑based
+locations across the major desktops and distributions — XDG `mimeapps.list`,
+`xdg‑settings`, XFCE `helpers.rc`, MATE/Cinnamon dconf, the Debian *alternatives*
+system, and a fallback list of well‑known apps — and it verifies that the chosen
+`.desktop` entry points to a program that is actually installed before using it.
+But the freedesktop "default application" mechanism is inconsistently
+implemented, and many apps, desktops, and distributions do not follow it
+correctly. **There is no way to detect every non‑standard configuration**, so on
+an unusual setup the panel may pick a sensible app rather than your exact
+preferred one. When that happens, refresh detection or set the launcher by hand
+(below) — we can't work around every third‑party mistake, but you can always
+override the result.
+
+### Refreshing app detection
+
+The `layout` is generated **once, on first run**, and then cached — it does not
+change automatically when you install a new app or change your default browser.
+To rebuild it from your currently installed apps and current defaults:
+
+```bash
+rm ~/.config/CdePanel/layout
+./startpanel
+```
+
+This regenerates the launcher bar and the drawer contents only; your panel
+options (`config`), palettes, and other settings are left untouched.
+
+To set a single launcher **by hand** instead, edit `~/.config/CdePanel/layout`
+and change the `.desktop` path on the relevant line — for example, point the
+Internet launcher at a specific browser:
+
+```
+launcher /usr/share/applications/org.kde.falkon.desktop Internet
+```
+
+Then restart the panel.
+
 ---
 
 ## Building a standalone binary (optional)
@@ -267,6 +311,21 @@ overriding Wayland environment variables (`WAYLAND_DISPLAY`,
 **Clicking the calendar button does nothing.** The clock/date buttons
 auto‑detect a calendar app; install one if none is present, e.g.
 `sudo apt install gsimplecal`.
+
+**A launcher opens the wrong app, or an app you removed.** Launchers are
+detected once on first run and then cached, so they don't follow later changes
+to your installed apps or default applications. Rebuild them from your current
+system:
+
+```bash
+rm ~/.config/CdePanel/layout
+./startpanel
+```
+
+App detection is **best‑effort** and cannot account for every non‑standard
+default‑application configuration; see
+[Default applications and detection](#configuration) for how the panel chooses
+apps and how to set a launcher by hand.
 
 ---
 
