@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-#VER 1.4
+#VER 1.5.3
 
 import signal
 import sys
@@ -1961,7 +1961,7 @@ def convertVersion():
         return 7  # Default to a recent version
 
 def main():
-    print('\nCDE/Motif Theme 1.4. Starting cdepanel ...')
+    print('\nCDE/Motif Theme 1.5.3. Starting cdepanel ...')
     print('checking for some required executables...\n')
     errormessages=''
     if not cmdExists('convert'):
