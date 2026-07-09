@@ -501,6 +501,16 @@ def generate(scriptpath,nitems):
                 print(f'Layout: DefaultApps fallback for {key} -> {fallback}')
                 return fallback+' '+key
         return 'NOAPP '+key
+    #the web browser button prefers the system default browser (XFCE helpers.rc /
+    #xdg-settings etc. via DefaultApps) so it tracks whatever the user set as their
+    #default, instead of the fixed preferredapps order. Falls back to the normal
+    #category scan when no default is resolvable.
+    def browserentry(key):
+        default = DefaultApps.get_default_app('browser')
+        if default:
+            print('Layout: default browser -> '+default)
+            return default+' '+key
+        return drawerentry(key)
     def addentry(entry):
         f.write(entry)
         f.write('\n')
@@ -580,7 +590,7 @@ def generate(scriptpath,nitems):
             addentry('date '+calendarapp+' NODRAWER')
         addentry('launcher '+localappdir_layout+'/cdemotif-file-manager.desktop FileManager')
         addentry('launcher '+drawerentry('TerminalEmulator'))
-        addentry('launcher '+drawerentry('Internet'))
+        addentry('launcher '+browserentry('Internet'))
         addentry('workspacebuttons NOAPP NODRAWER')
         addentry('launcher '+localappdir_layout+'/cdemotif-printer.desktop System')
         #the cdemotif*.desktop are desktopentries pointing other apps,

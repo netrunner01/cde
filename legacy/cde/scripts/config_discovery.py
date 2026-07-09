@@ -78,6 +78,13 @@ def findConfigDir():
     configdir=os.path.expanduser("~")+'/.config/CdePanel'
     if os.path.isdir(configdir):
         print('FOUND CONFIGDIR '+configdir)
+        #regenerate the launcher layout on demand: if 'layout' is missing (e.g. the
+        #user deleted it to pick up newly-installed or changed default apps), rebuild
+        #it from the installed apps. Leaves the config file and other state untouched.
+        layoutfile=os.path.join(configdir,'layout')
+        if not os.path.isfile(layoutfile):
+            print('No layout file in configdir; regenerating from installed apps')
+            GenDefaultDrawersAndLayout.generate(configdir, 12)
         return configdir
     print('NO CONFIGDIR FOUND. Trying to create '+configdir)
 
