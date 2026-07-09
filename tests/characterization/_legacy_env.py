@@ -176,6 +176,22 @@ def pinned_layout_env():
     except Exception:
         _gen = None
 
+    # Neutralize live default-app detection too. The browser launcher now calls
+    # DefaultApps.get_default_app('browser') (and drawerentry's fallback calls it
+    # for other categories); that scans hardcoded system app dirs and runs xdg
+    # tools which env pinning can't fully reach (e.g. an absolute-path Exec= is
+    # checked on disk regardless of a blanked PATH). The golden characterizes the
+    # fixture-corpus scan, so force get_default_app -> None to reproduce the
+    # original "no live default app" capture condition on ANY host.
+    _da = None
+    _da_saved = None
+    try:
+        import DefaultApps as _da
+        _da_saved = _da.get_default_app
+        _da.get_default_app = lambda *a, **k: None
+    except Exception:
+        _da = None
+
     try:
         os.environ["HOME"] = home
         os.environ["USERPROFILE"] = home
@@ -189,4 +205,6 @@ def pinned_layout_env():
                 os.environ[k] = saved[k]
         if _gen is not None and _gen_saved is not None:
             _gen._detect_calendar_app = _gen_saved
+        if _da is not None and _da_saved is not None:
+            _da.get_default_app = _da_saved
         shutil.rmtree(home, ignore_errors=True)

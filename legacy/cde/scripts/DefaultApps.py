@@ -83,6 +83,8 @@
 
 import os
 import re
+import shlex
+import shutil
 import subprocess
 import configparser
 
@@ -416,18 +418,73 @@ KNOWN_APPS = {
 # .desktop file utilities
 # ---------------------------------------------------------------------------
 
-def _has_exec(desktop_path):
-    """Check if a .desktop file exists and has a non-empty Exec field."""
-    if not desktop_path or not os.path.isfile(desktop_path):
+def _program_installed(program):
+    """True if `program` resolves to an executable: searched on $PATH for a bare
+    name, or checked directly for a name with a directory component. This is
+    exactly the freedesktop TryExec lookup rule, and shutil.which implements it
+    (it also verifies the file is executable)."""
+    if not program:
         return False
     try:
-        with open(desktop_path, 'r', encoding='utf-8', errors='replace') as f:
-            for line in f:
-                if line.startswith('Exec='):
-                    return bool(line[5:].strip())
-        return False
+        return shutil.which(program) is not None
     except Exception:
         return False
+
+
+def _exec_program(exec_value):
+    """Return the program (argv[0]) from a .desktop Exec= value, or None.
+    Field codes (%u/%f/...) trail the program, so the first token is enough;
+    shlex handles the Desktop Entry quoting for paths containing spaces."""
+    if not exec_value:
+        return None
+    try:
+        parts = shlex.split(exec_value, posix=True)
+    except ValueError:
+        parts = exec_value.split()
+    return parts[0] if parts else None
+
+
+def _has_exec(desktop_path):
+    """True only if the .desktop entry exists AND is actually usable to launch a
+    program. Beyond a bare Exec= check this honors the freedesktop Desktop Entry
+    Spec, so uninstalled leftovers and deleted entries are rejected:
+      - Hidden=true  -> the entry is "deleted"; ignore it.
+      - TryExec=     -> its binary must resolve, else the app isn't installed.
+      - Exec=        -> its program (argv[0]) must resolve on $PATH / on disk.
+    Keys are read from the [Desktop Entry] group only (a [Desktop Action ...]
+    group's Exec= is not the app's launch command)."""
+    if not desktop_path or not os.path.isfile(desktop_path):
+        return False
+    exec_value = None
+    tryexec = None
+    hidden = False
+    try:
+        with open(desktop_path, 'r', encoding='utf-8', errors='replace') as f:
+            in_entry = False
+            for line in f:
+                line = line.strip()
+                if line.startswith('[') and line.endswith(']'):
+                    in_entry = (line == '[Desktop Entry]')
+                    continue
+                if not in_entry or line.startswith('#') or '=' not in line:
+                    continue
+                key, val = line.split('=', 1)
+                key = key.strip()
+                val = val.strip()
+                if key == 'Exec' and exec_value is None:
+                    exec_value = val
+                elif key == 'TryExec' and tryexec is None:
+                    tryexec = val
+                elif key == 'Hidden' and val.lower() == 'true':
+                    hidden = True
+    except Exception:
+        return False
+
+    if hidden or not exec_value:
+        return False
+    if tryexec is not None and not _program_installed(tryexec):
+        return False
+    return _program_installed(_exec_program(exec_value))
 
 
 def _find_desktop_file(basename):
