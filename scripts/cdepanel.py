@@ -126,6 +126,8 @@ from HelpDialog import HelpDialog
 from MotifColors import readMotifColors2, colorize_bg
 from MiscFun import *
 import shutil
+import tempfile
+import glob
 from SpritesResourcex import spriteLWHXY
 import ThemeGtk
 from Theme import Theme
@@ -1773,8 +1775,44 @@ def cp_dir(source, target):
 
 
 
+#install the bundled NsCDE icon theme (CDE-style freedesktop icon theme, GPL-3.0).
+#run on every launch, not just first run: existing users (config dir already present)
+#must still get the icon theme so apply_icons() in ThemeXfce can find it.
+#idempotent - only copies when the destination is missing.
+def installNsCDEIconTheme():
+    nscde_icon_src=os.path.normpath(os.path.join(Globals.cdethemedirsrc, 'icon_themes/NsCDE'))
+    nscde_icon_dst=os.path.normpath(os.path.join(os.path.expanduser("~"), '.local/share/icons/NsCDE'))
+    if not os.path.isdir(nscde_icon_src) or os.path.isdir(nscde_icon_dst):
+        return
+    print('Installing NsCDE icon theme to '+nscde_icon_dst)
+    #Copy into a temp dir next to the destination, then atomically rename it into
+    #place. os.rename is atomic within one filesystem, so an interrupted copy only
+    #ever leaves a partial temp dir - the real destination never appears
+    #half-installed, and the next launch simply retries.
+    dst_parent=os.path.dirname(nscde_icon_dst)
+    tmpdir=None
+    try:
+        os.makedirs(dst_parent, exist_ok=True)
+        #sweep any leftover temp dirs from a previously interrupted install
+        for stale in glob.glob(os.path.join(dst_parent, '.NsCDE.tmp-*')):
+            shutil.rmtree(stale, ignore_errors=True)
+        tmpdir=tempfile.mkdtemp(prefix='.NsCDE.tmp-', dir=dst_parent)
+        #copytree needs its target not to exist yet, so stage in a subdir
+        staging=os.path.join(tmpdir, 'NsCDE')
+        shutil.copytree(nscde_icon_src, staging, symlinks=True)
+        os.rename(staging, nscde_icon_dst)
+    except OSError as e:
+        print("Failed to install NsCDE icon theme: "+str(e), file=sys.stderr)
+    finally:
+        if tmpdir is not None:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 #configdir always in ~/.config/CdePanel
 def findConfigDir():
+    #install icon theme every launch (idempotent), independent of first-run config setup
+    installNsCDEIconTheme()
+
     configdir=os.path.expanduser("~")+'/.config/CdePanel'
     if os.path.isdir(configdir):
         print('FOUND CONFIGDIR '+configdir)
@@ -1820,16 +1858,6 @@ def findConfigDir():
     except OSError as e: 
         print("Failed to install cdemotif icons. Please install manually...", e, file=sys.stderr)
         sys.exit()
-
-    #install NsCDE icon theme (CDE-style freedesktop icon theme, GPL-3.0)
-    nscde_icon_src=os.path.normpath(os.path.join(Globals.cdethemedirsrc, 'icon_themes/NsCDE'))
-    nscde_icon_dst=os.path.normpath(os.path.join(os.path.expanduser("~"), '.local/share/icons/NsCDE'))
-    if os.path.isdir(nscde_icon_src) and not os.path.isdir(nscde_icon_dst):
-        print('Installing NsCDE icon theme to '+nscde_icon_dst)
-        try:
-            shutil.copytree(nscde_icon_src, nscde_icon_dst, symlinks=True)
-        except OSError as e:
-            print("Failed to install NsCDE icon theme: "+str(e), file=sys.stderr)
 
     #default drawers with apps from system
     GenDefaultDrawersAndLayout.generate(configdir, 12)
