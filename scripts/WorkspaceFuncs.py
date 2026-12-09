@@ -364,8 +364,12 @@ def moveWinTo(executable,xnew,ynew):
         return False
     else:
         for w in executablewins:
-            windowheight=w.get_geometry().height
-            windowwidth=w.get_geometry().width
+            try:
+                g=w.get_geometry()
+            except Exception:   # window closed meanwhile
+                continue
+            windowheight=g.height
+            windowwidth=g.width
             xnew1=xnew+windowwidth
             ynew1=ynew-windowheight
             #what is gravity supposed to do? gravity then title bar height is 

@@ -17,6 +17,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 from Xlib import display, X, protocol
+from Xlib import error as Xerror
 import time
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -436,8 +437,12 @@ class EWMH:
     def _getProperty(self, _type, win=None):
         if not win:
             win = self.root
-        atom = win.get_full_property(self.display.get_atom(_type),
-                                     X.AnyPropertyType)
+        try:
+            atom = win.get_full_property(self.display.get_atom(_type),
+                                         X.AnyPropertyType)
+        except Xerror.XError:
+            # the window closed between listing and reading it (BadWindow etc.)
+            return None
         if atom:
             return atom.value
 
