@@ -1058,7 +1058,9 @@ class CdePanel(QtWidgets.QWidget):
             self.newDrawerButton(b,self.newDrawerFile())
             #self.newDrawerButton(b)
         if action == pickdrawerfile:
-            self.newDrawerButton(b,self.pickDrawerFile())
+            picked=self.pickDrawerFile()
+            if picked:
+                self.newDrawerButton(b,picked)
 
     def minimizePanel(self):
         self.closeAllDrawers()
@@ -1220,8 +1222,10 @@ class CdePanel(QtWidgets.QWidget):
     def pickDrawerFile(self):
     #def pickDrawerFile(self,b):
         drawerdir=Globals.drawerdir
-        fname = QtWidgets.QFileDialog.getOpenFileName(self, 'Open file', drawerdir,"Drawers (*)")
-        fname=str(fname)
+        # PyQt5 returns (filename, filter); an empty filename means the dialog was cancelled
+        fname = QtWidgets.QFileDialog.getOpenFileName(self, 'Open file', drawerdir,"Drawers (*)")[0]
+        if not fname or not os.path.isfile(fname):
+            return None
         drawerfile=os.path.normpath(os.path.join(drawerdir,fname))
         #drawertitle=os.path.basename(drawerfile)
         return drawerfile
