@@ -26,6 +26,17 @@ import os
 import atexit
 import logging
 import platform_utils
+import traceback
+
+
+def _log_unhandled(exc_type, exc, tb):
+    # PyQt5 (5.5+) aborts the whole process when an exception escapes a slot or
+    # timer and no excepthook is set. Log it and keep the panel running.
+    traceback.print_exception(exc_type, exc, tb)
+    sys.stderr.flush()
+
+
+sys.excepthook = _log_unhandled
 from PyQt5 import QtCore
 
 # Set up basic logging
