@@ -109,11 +109,18 @@ class Theme():
             
             # Apply all theme components
             if success:
+                # only touch what the settings enable: window decorations only with
+                # themeWindecs, icons/cursor/fonts only with themeGtk
+                opts = getattr(self.theme, 'opts', None)
+                windecs = getattr(opts, 'themeWindecs', 'xfce')
+                gtk = getattr(opts, 'themeGtk', True)
                 self.theme.apply_colors()
-                self.theme.apply_window_decorations()
-                self.theme.apply_icons()
-                self.theme.apply_cursor_theme()
-                self.theme.apply_font_settings()
+                if windecs == 'xfce':
+                    self.theme.apply_window_decorations()
+                if gtk:
+                    self.theme.apply_icons()
+                    self.theme.apply_cursor_theme()
+                    self.theme.apply_font_settings()
                 
                 print("Theme update completed successfully")
                 return True
