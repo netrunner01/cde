@@ -498,7 +498,8 @@ def generate(scriptpath,nitems):
 
         # process each .desktop file in dir
         for dtf in dtFiles:
-            skipFlag = False
+            # the panel's own launchers (Install Icon, app finder, help, ...) are not apps
+            skipFlag = os.path.basename(dtf).startswith('cdemotif-')
             for ifn in ignoreList:
                 if dtf.find(ifn) >= 0:
                     skipFlag = True
