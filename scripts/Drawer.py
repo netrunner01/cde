@@ -627,7 +627,8 @@ class DrawerEntry1(DrawerEntryBase):
         self.command=d.getExec()
         icon=d.getIcon()#'desktopentry' icon without path and extension
         self.iconfile=findIconFromName1(icon)
-        self.setToolTip(self.command)
+        #tooltip: what the app is (the entry's Comment), else its command
+        self.setToolTip(d.getComment() or self.command)
 
         #children labels of drawerentry must have w0/h0
         self.borderleft = ButtonLabel('',1,None,'drawerentryleft','drawerentryleftpressed',self)

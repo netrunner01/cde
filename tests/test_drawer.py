@@ -12,7 +12,7 @@ Covers adding entries (drop/paste go through Drawer.addEntries), duplicates,
 non-.desktop files, Remove Entry saving at once, lines whose .desktop file is
 missing being kept, the Install Icon as a saved line (with the reading of
 drawer files written before it was one), Copy/Paste through the clipboard,
-and entry labels painted at their real size.
+entry labels painted at their real size, and entry tooltips.
 
 Run: QT_QPA_PLATFORM=offscreen pytest tests/test_drawer.py
 """
@@ -407,3 +407,10 @@ def test_label_is_black_on_a_light_panel(env, monkeypatch):
 def test_label_is_white_on_a_dark_panel(env, monkeypatch):
     px = _label_pixels(env, "#303040", monkeypatch)
     assert "#ffffff" in px and "#000000" not in px
+
+
+def test_tooltip_is_the_description_else_the_command(env):
+    a = desktop(env, "alpha", comment="Edit alpha files", exec_="alpha %F")
+    b = desktop(env, "beta", exec_="beta --new-window")
+    d = open_drawer(env, drawerfile(env, a, b))
+    assert [e.toolTip() for e in d.entries()] == ["Edit alpha files", "beta --new-window"]
