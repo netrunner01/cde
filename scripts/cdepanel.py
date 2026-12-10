@@ -511,6 +511,8 @@ class CdePanel(QtWidgets.QWidget):
                 i.img=tmppixmap
                 Globals.IMG[label]=i
         self.update()
+        if getattr(self,'strip',None) is not None and self.strip.isVisible():
+            self.strip.update()     # folded: the strip takes the new colours at once, too
         for i in Drawer.instancelist:
             i.repaint()
                 #i.x=x# are read only from now on, xy are only for cutting out of resource
@@ -1061,22 +1063,115 @@ class CdePanel(QtWidgets.QWidget):
             self.newDrawerButton(b,self.pickDrawerFile())
 
     def minimizePanel(self):
+        # fold the panel down into a thin strip along the bottom edge (PanelStrip.py);
+        # the strip's right end, or resting the pointer on the strip, unfolds it again
+        if getattr(self,'_folding',False): return
+        if getattr(self,'strip',None) is not None and self.strip.isVisible(): return
+        self._peek=False
         self.closeAllDrawers()
-        self.showMinimized()
-        QtCore.QTimer.singleShot(2000, self.restorePanel)
+        from PanelStrip import PanelStrip
+        if getattr(self,'strip',None) is None:
+            self.strip=PanelStrip(self)
+        # a snapshot of the panel, frame intact, shrinks down into the strip
+        ov=self._overlay()
+        ov.setup(self.grab(),self._topBorder(),self.x(),self.y()+self.height())
+        ov.setH(self.height()); ov.show()
+        self.hide()
+        self._foldAnim(ov.setH,self.height(),PanelStrip.STRIP,self._finishFold,180)
 
-    def restorePanel(self):
+    def _overlay(self):
+        from PanelStrip import FoldOverlay
+        if getattr(self,'_foldov',None) is None:
+            self._foldov=FoldOverlay()
+        return self._foldov
+
+    def _topBorder(self):
+        try: return max(1,int(Globals.IMG['bordertopsquareunfocussed'].img.height()*Globals.scalefactor))
+        except Exception: return 4
+
+    def _foldAnim(self,stepfn,start,end,done,ms):
+        self._folding=True
+        anim=QtCore.QVariantAnimation(self)
+        anim.setStartValue(float(start)); anim.setEndValue(float(end)); anim.setDuration(ms)
+        anim.setEasingCurve(QtCore.QEasingCurve.InOutQuad)
+        anim.valueChanged.connect(lambda v: stepfn(v))
+        def fin():
+            self._folding=False
+            done()
+        anim.finished.connect(fin)
+        self._foldanim=anim
+        anim.start()
+
+    def _finishFold(self):
+        self.strip.relayout()
+        self.strip.show()
+        self._overlay().hide()
+        QtCore.QTimer.singleShot(500,partial(WorkspaceFuncs.setWindowSticky,Globals.EXECUTABLE))
+
+    def restoreFromStrip(self,peek=False):
+        # peek (the pointer rested on the strip): fold back on its own once the
+        # pointer has left the panel
+        if getattr(self,'_folding',False): return
+        if getattr(self,'strip',None) is None or not self.strip.isVisible(): return
+        from PanelStrip import PanelStrip
+        self._peek=peek
+        self.hbox.calcSetLayout()
+        self.adjustWidthToMainWidget()
+        self.positionBottomCenter()
+        # the panel as it is now (the settings may have changed while it was folded)
+        # unfolds up out of the strip
+        ov=self._overlay()
+        ov.setup(self.grab(),self._topBorder(),self.x(),self.y()+self.height())
+        ov.setH(PanelStrip.STRIP); ov.show()
+        self.strip.hide()
+        self._foldAnim(ov.setH,PanelStrip.STRIP,self.height(),self._finishUnfold,180)
+
+    def _finishUnfold(self):
+        # a peek must not take the keyboard focus from the window the user works in
+        peek=getattr(self,'_peek',False)
+        self.setAttribute(QtCore.Qt.WA_ShowWithoutActivating,peek)
+        if self.windowHandle() is not None:     # the attribute reaches Qt's window only at creation
+            self.windowHandle().setProperty('_q_showWithoutActivating',peek)
+        self.restorePanel(activate=not peek)
+        if peek:
+            self._peekOut=0
+            if getattr(self,'_peekTimer',None) is None:
+                self._peekTimer=QtCore.QTimer(self)
+                self._peekTimer.timeout.connect(self._peekCheck)
+            self._peekTimer.start(300)
+        QtCore.QTimer.singleShot(50,self._overlay().hide)
+        QtCore.QTimer.singleShot(500,partial(WorkspaceFuncs.setWindowSticky,Globals.EXECUTABLE))
+
+    def _peekCheck(self):
+        """While peeking: fold back after ~10 s with the pointer outside the panel and its
+        drawers, and no menu open."""
+        if not getattr(self,'_peek',False) or not self.isVisible():
+            self._peek=False
+            self._peekTimer.stop(); return
+        if getattr(self,'_folding',False) or QtWidgets.QApplication.activePopupWidget() is not None:
+            self._peekOut=0; return
+        pos=QtGui.QCursor.pos()
+        inside=self.frameGeometry().adjusted(0,-6,0,0).contains(pos) or \
+            any(d.isVisible() and d.frameGeometry().contains(pos) for d in Drawer.instancelist)
+        self._peekOut=0 if inside else self._peekOut+1
+        if self._peekOut>=34:        # ~10 s outside (polled every 300 ms)
+            self._peekTimer.stop()
+            self.minimizePanel()
+
+    def restorePanel(self,activate=True):
         self.showNormal()
         self.hbox.calcSetLayout()
         self.adjustWidthToMainWidget()
         self.positionBottomCenter()
-        self.activateWindow()
+        if activate: self.activateWindow()
         self.raise_()
 
-    # the top-left handle button: the panel's own menu, like the window menu of a CDE window
+    # the top-left handle button (and the strip's left end): the panel's own menu, like
+    # the window menu of a CDE window
     def showPanelMenu(self,pos=None,above=False):
         menu=QtWidgets.QMenu(self)
-        minimize=menu.addAction('Minimize')
+        minimized=getattr(self,'strip',None) is not None and self.strip.isVisible()
+        toggle=menu.addAction('Restore' if minimized else 'Minimize')
         windows=menu.addAction('Window List...')
         menu.addSeparator()
         configure=menu.addAction('Settings...')
@@ -1090,8 +1185,9 @@ class CdePanel(QtWidgets.QWidget):
             pos=QtCore.QPoint(pos.x(),pos.y()-menu.sizeHint().height())
         action=menu.exec_(pos)
         menu.deleteLater()
-        if action==minimize:
-            self.minimizePanel()
+        if action==toggle:
+            if minimized: self.restoreFromStrip()
+            else: self.minimizePanel()
         elif action==windows:
             self.showWindowList()
         elif action==configure:
@@ -1321,6 +1417,7 @@ class CdePanel(QtWidgets.QWidget):
        self.vbox.setToolTip('Try ctrl- and shift-mousewheel')
        b = PicButton('bordertopsquareunfocussed','bordertopsquareunfocussed','empty',opts,self.vbox)
        b = PicButton('handlerightbutton','handlerightbutton','empty',opts,self.vbox)
+       b.setToolTip('Minimize the panel to a strip')
        b.clicked.connect(self.minimizePanel)
        b = PicButton('handlerightmiddle','handlerightmiddle','empty',opts,self.vbox)
        b.clicked.connect(self.showWindowList)
