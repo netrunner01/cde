@@ -32,6 +32,66 @@ from math import sqrt
 import tempfile
 import shutil
 
+#The Install Icon (CDE's subpanel install control): it opens an app finder and keeps
+#the drawer open, so apps can be dragged in. It is a line of the drawer file like any
+#other entry, added and removed from the right-click menus, and always sorts last.
+#An empty drawer shows it as a placeholder (not saved), so it stays a drop target.
+INSTALL_ICON=os.path.expanduser('~/.local/share/applications/cdemotif-install-icon.desktop')
+#First line of a drawer file written by this panel. A drawer file without it (the
+#shipped and generated ones, a "New drawer", one saved by an older panel) is read as
+#before, when every drawer showed the Install Icon at the end: it gets that line.
+DRAWER_HEADER='#CdePanel drawer 2'
+
+def isInstallIcon(path):
+    return os.path.basename(path or '')=='cdemotif-install-icon.desktop'
+
+def readDrawerFile(drawerfile):
+    """The .desktop paths listed in a drawer file, in order (comment lines and empty
+    lines left out). A file without DRAWER_HEADER gets the Install Icon at the end."""
+    with open(drawerfile, 'r', encoding='utf-8') as f:
+        lines=[l.strip() for l in f.read().splitlines()]
+    paths=[l for l in lines if l and not l.startswith('#')]
+    if DRAWER_HEADER not in lines and not any(isInstallIcon(p) for p in paths):
+        paths.append(INSTALL_ICON)
+    return paths
+
+def writeDrawerFile(drawerfile, paths):
+    with open(drawerfile, 'w', encoding='utf-8') as f:
+        f.write(DRAWER_HEADER+'\n')
+        for p in paths:
+            f.write(p+'\n')
+
+def drawerHasInstallIcon(drawerfile):
+    """Whether a drawer (open or not) has its Install Icon line."""
+    for d in Drawer.instancelist:
+        if d.drawerfile==drawerfile:
+            return d.hasInstallIcon()
+    try:
+        return any(isInstallIcon(p) for p in readDrawerFile(drawerfile))
+    except OSError:
+        return False
+
+def setDrawerInstallIcon(drawerfile, on):
+    """Add or remove a drawer's Install Icon line: an open drawer changes at once,
+    a closed one in its drawer file."""
+    for d in Drawer.instancelist:
+        if d.drawerfile==drawerfile:
+            d.setInstallIcon(on)
+            return
+    try:
+        paths=[p for p in readDrawerFile(drawerfile) if not isInstallIcon(p)]
+        writeDrawerFile(drawerfile, paths+([INSTALL_ICON] if on else []))
+    except OSError as e:
+        print('drawer file '+drawerfile+': '+str(e))
+
+#top border, entries, the Install Icon, bottom border: entries added later (drop,
+#paste) still go above the Install Icon
+def rank(w):
+    where=getattr(w,'where',None)
+    if where=='top': return 0
+    if where=='bottom': return 3
+    return 2 if getattr(w,'isInstallIcon',False) else 1
+
 class Drawer(QtWidgets.QWidget):
     instancelist = []
     #def __init__(self, drawerfile,  opts, parent=None):
@@ -59,17 +119,13 @@ class Drawer(QtWidgets.QWidget):
         #READ DRAWER ENTRIES FROM DRAWER FILE AND PUT WIDGETS IN DRAWER
         d=DrawerEntryHBorderSpacer(9,'top',self)
         self.addEntriesFromDrawerFile()
-        #always include copy of the 'app manager' for finding/adding apps
-        #but dont save that one to the drawerfile
-        appmanager=process_launch.findAppBrowser()
-        ex=DrawerEntry1(appmanager,self.opts,self)
-        ex.noSave=True
+        self.placeholder()
         d=DrawerEntryHBorderSpacer(9,'bottom',self)
         self.positionEntriesAndResizeDrawer()
         self.updateStyleSheets()
     #add drawerentries from drawer file to the drawer. Each line contains a freedesktop desktopentry path
     def addEntriesFromDrawerFile(self):
-        with open(self.drawerfile, 'r', encoding='utf-8') as f:lines=f.read().splitlines() 
+        lines=readDrawerFile(self.drawerfile)
         #lines whose .desktop file is missing or unreadable right now (an app uninstalled
         #for a while, a package upgrade in progress) stay in the drawer file, so the entry
         #comes back
@@ -88,6 +144,38 @@ class Drawer(QtWidgets.QWidget):
     def entries(self):
         """The drawer's own entries: the ones saved in its drawer file."""
         return [e for e in self.findChildren(DrawerEntry1) if not e.noSave]
+    def placeholder(self):
+        """An empty drawer shows the Install Icon, not saved, so it can still be seen,
+        dropped on and right-clicked. It goes as soon as the drawer has entries."""
+        ph=[e for e in self.findChildren(DrawerEntry1) if e.noSave]
+        if self.entries():
+            for e in ph: e.setParent(None)
+        elif not ph and os.path.isfile(INSTALL_ICON):
+            ex=self.newEntry(INSTALL_ICON)
+            if ex is not None:
+                ex.noSave=True
+                ex.show()
+    def hasInstallIcon(self):
+        return (any(isInstallIcon(e.desktopentrypath) for e in self.entries())
+                or any(isInstallIcon(l) for l in self.missingLines))
+    def setInstallIcon(self, on):
+        """Add or remove this drawer's Install Icon line (saved at once)."""
+        if on:
+            if not self.hasInstallIcon():
+                self.addEntries([INSTALL_ICON])
+        elif self.hasInstallIcon():
+            for e in self.entries():
+                if isInstallIcon(e.desktopentrypath):
+                    e.setParent(None)
+            self.missingLines=[l for l in self.missingLines if not isInstallIcon(l)]
+            self.changed()
+    def addInstallIconItem(self, menu):
+        """Add Install Icon / Remove Install Icon, for the right-click menus."""
+        if self.hasInstallIcon():
+            return menu.addAction("Remove Install Icon")
+        a=menu.addAction("Add Install Icon")
+        a.setEnabled(os.path.isfile(INSTALL_ICON))
+        return a
     def newEntry(self, path, keepUnreadable=False):
         """A new DrawerEntry1 for path, or None if the drawer already has it or it is
         not a readable .desktop file (logged). No half-built entry is left behind for
@@ -137,18 +225,15 @@ class Drawer(QtWidgets.QWidget):
     def changed(self):
         """Entries were added or removed: lay out, save, and let the main window place
         the drawer again (it doesn't know where its button is)."""
+        self.placeholder()
         self.positionEntriesAndResizeDrawer()
         self.saveDrawerFile()
         if hasattr(self,'mainwindow'):
             self.mainwindow.positionDrawers()
     def saveDrawerFile(self):
         print('SAVING DRAWER FILE '+self.drawerfile)
-        with open(self.drawerfile, 'w', encoding='utf-8') as f:
-            for e in self.findChildren(DrawerEntry1):
-                if not e.noSave:
-                    f.write(e.desktopentrypath+'\n')
-            for l in self.missingLines:
-                f.write(l+'\n')
+        writeDrawerFile(self.drawerfile,
+                        [e.desktopentrypath for e in sorted(self.entries(),key=rank)]+self.missingLines)
     @classmethod 
     def updateStyleSheets(cls):
         for i in Drawer.instancelist:
@@ -179,7 +264,7 @@ class Drawer(QtWidgets.QWidget):
                 largestWidth=w
         #y position to stack on top of each other and set each child width to width of largest child in drawer
         Y=0
-        for w in self.findChildren(DrawerEntryBase):
+        for w in sorted(self.findChildren(DrawerEntryBase),key=rank):
             h=w.height()
             w.move(0,Y)
             Y+=h
@@ -415,6 +500,7 @@ class DrawerEntryBase(QtWidgets.QPushButton):
 class DrawerEntryHBorderSpacer(DrawerEntryBase):
     def __init__(self,h0,topmiddlebottom,parent=None):
         super(DrawerEntryHBorderSpacer,self).__init__(h0,1.2,parent)
+        self.where=topmiddlebottom
         if topmiddlebottom=='top':
             self.imgs=['drawerbordertopleft','drawerbordertop','drawerbordertopright']
         elif topmiddlebottom=='bottom':
@@ -450,8 +536,9 @@ class DrawerEntry1(DrawerEntryBase):
         desktopentrypath=PicButtonCommandLauncher1.resolve_desktop_entry(desktopentrypath)
         self.desktopentrypath=desktopentrypath
 
-        #some entries in the drawer we dont want to save (the app manager)
+        #the Install Icon placeholder of an empty drawer is not saved
         self.noSave=False
+        self.isInstallIcon=isInstallIcon(desktopentrypath)
 
         d=DesktopEntry.DesktopEntry(desktopentrypath)
         self.labeltext=d.getName()
@@ -516,10 +603,17 @@ class DrawerEntry1(DrawerEntryBase):
     def contextMenuEvent(self, event):
         print('context')
         menu = QtWidgets.QMenu(self)
+        slot = self.parent().addInstallIconItem(menu)
         remove = menu.addAction("Remove Entry")
+        remove.setEnabled(not self.noSave)
         close= menu.addAction("Close Drawer")
         closeall= menu.addAction("Close All Drawers")
         action = menu.exec_(self.mapToGlobal(event.pos()))
+        menu.deleteLater()
+        if action is None:
+            return
+        if action == slot:
+            self.parent().setInstallIcon(not self.parent().hasInstallIcon())
         if action == remove:
             self.parent().deleteEntry(self)
         if action == close:

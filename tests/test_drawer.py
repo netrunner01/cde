@@ -10,7 +10,8 @@ offscreen Qt platform, with Globals filled in with just enough for the widgets
 
 Covers adding entries (drop/paste go through Drawer.addEntries), duplicates,
 non-.desktop files, Remove Entry saving at once, lines whose .desktop file is
-missing being kept.
+missing being kept, and the Install Icon as a saved line (with the reading of
+drawer files written before it was one).
 
 Run: QT_QPA_PLATFORM=offscreen pytest tests/test_drawer.py
 """
@@ -66,10 +67,10 @@ def env(app, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     apps = tmp_path / "applications"
     apps.mkdir()
-    finder = apps / "finder.desktop"
-    finder.write_text("[Desktop Entry]\nType=Application\nName=Finder\nExec=true\n")
-    monkeypatch.setattr(D.process_launch, "findAppBrowser", lambda: str(finder))
-    return types.SimpleNamespace(tmp=tmp_path, apps=apps,
+    icon = apps / "cdemotif-install-icon.desktop"
+    icon.write_text("[Desktop Entry]\nType=Application\nName=Install Icon\nExec=true\nNoDisplay=true\n")
+    monkeypatch.setattr(D, "INSTALL_ICON", str(icon))
+    return types.SimpleNamespace(tmp=tmp_path, apps=apps, icon=str(icon),
                                  opts=types.SimpleNamespace(panelcolor=5, fontantialias=True,
                                                             saturation=100, sharp=2))
 
@@ -83,10 +84,19 @@ def desktop(env, name, comment=None, exec_="true"):
     return str(p)
 
 
-def drawerfile(env, *lines, name="TestDrawer"):
+def drawerfile(env, *lines, name="TestDrawer", header=True):
+    """A drawer file; header=False writes one as older panels and generate() do."""
     p = env.tmp / name
-    p.write_text("".join(l + "\n" for l in lines))
+    p.write_text("".join(l + "\n" for l in ([D.DRAWER_HEADER] if header else []) + list(lines)))
     return str(p)
+
+
+@pytest.fixture(autouse=True)
+def _close_drawers():
+    yield
+    for d in list(D.Drawer.instancelist):
+        D.Drawer.instancelist.remove(d)
+        d.close()
 
 
 def open_drawer(env, path):
@@ -222,3 +232,105 @@ def test_missing_app_added_again_is_saved_once(env):
     desktop(env, "back")                 # reinstalled while the drawer is open
     assert d.addEntries([back]) is True
     assert saved(f) == [a, back]
+
+
+def test_drawer_file_from_before_gets_the_install_icon_last(env):
+    a, b = desktop(env, "alpha"), desktop(env, "beta")
+    f = drawerfile(env, a, b, header=False)
+    d = open_drawer(env, f)
+    assert shown(d) == [a, b, env.icon]
+    assert d.hasInstallIcon()
+    d.addEntries([desktop(env, "gamma")])      # added entries go above it
+    assert shown(d)[-1] == env.icon
+    lines = open(f, encoding="utf-8").read().splitlines()
+    assert lines[0] == D.DRAWER_HEADER
+    assert lines[1:] == [a, b, str(env.apps / "gamma.desktop"), env.icon]
+
+
+def test_drawer_file_from_before_listing_it_already_gets_no_second_one(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, env.icon, a, header=False)
+    d = open_drawer(env, f)
+    assert shown(d) == [a, env.icon]
+    d.saveDrawerFile()
+    assert saved(f) == [a, env.icon]
+
+
+def test_removed_install_icon_stays_removed(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, a, header=False)
+    d = open_drawer(env, f)
+    d.setInstallIcon(False)
+    assert shown(d) == [a]
+    assert saved(f) == [a]
+    d.close()
+    D.Drawer.instancelist.remove(d)
+    assert shown(open_drawer(env, f)) == [a]
+    assert not D.drawerHasInstallIcon(f)
+
+
+def test_rewritten_without_header_the_install_icon_comes_back(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, a)
+    assert not D.drawerHasInstallIcon(f)
+    drawerfile(env, a, header=False)     # generate() rewrote it
+    assert D.drawerHasInstallIcon(f)
+    assert shown(open_drawer(env, f)) == [a, env.icon]
+
+
+def test_empty_drawer_shows_the_install_icon_unsaved(env):
+    f = drawerfile(env)
+    d = open_drawer(env, f)
+    assert shown(d) == [env.icon]
+    assert d.entries() == [] and not d.hasInstallIcon()
+    d.saveDrawerFile()
+    assert open(f, encoding="utf-8").read() == D.DRAWER_HEADER + "\n"
+    a = desktop(env, "alpha")
+    d.addEntries([a])                    # the placeholder goes
+    assert shown(d) == [a]
+    d.deleteEntry(d.entries()[0])        # and comes back
+    assert shown(d) == [env.icon]
+    assert saved(f) == []
+
+
+def test_add_and_remove_install_icon(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, a)
+    d = open_drawer(env, f)
+    d.setInstallIcon(True)
+    assert shown(d) == [a, env.icon] and saved(f) == [a, env.icon]
+    d.setInstallIcon(True)
+    assert saved(f) == [a, env.icon]
+    d.setInstallIcon(False)
+    assert shown(d) == [a] and saved(f) == [a]
+
+
+def test_install_icon_of_a_closed_drawer(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, a, header=False)
+    assert D.drawerHasInstallIcon(f)
+    D.setDrawerInstallIcon(f, False)
+    assert open(f, encoding="utf-8").read().splitlines() == [D.DRAWER_HEADER, a]
+    assert not D.drawerHasInstallIcon(f)
+    D.setDrawerInstallIcon(f, True)
+    assert saved(f) == [a, env.icon]
+    assert D.drawerHasInstallIcon(f)
+
+
+def test_install_icon_of_an_open_drawer_changes_live(env):
+    a = desktop(env, "alpha")
+    f = drawerfile(env, a)
+    d = open_drawer(env, f)
+    D.setDrawerInstallIcon(f, True)
+    assert shown(d) == [a, env.icon]
+    assert D.drawerHasInstallIcon(f)
+
+
+def test_install_icon_not_installed_keeps_its_line(env, monkeypatch):
+    a = desktop(env, "alpha")
+    monkeypatch.setattr(D, "INSTALL_ICON", str(env.apps / "elsewhere" / "cdemotif-install-icon.desktop"))
+    f = drawerfile(env, a, header=False)
+    d = open_drawer(env, f)
+    assert shown(d) == [a]
+    d.saveDrawerFile()
+    assert saved(f) == [a, D.INSTALL_ICON]    # comes back when it is installed

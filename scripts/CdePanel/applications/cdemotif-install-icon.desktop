@@ -6,3 +6,4 @@ Terminal=false
 StartupNotify=true
 Type=Application
 Categories=System;Utility;
+NoDisplay=true
