@@ -70,21 +70,29 @@ class Drawer(QtWidgets.QWidget):
     #add drawerentries from drawer file to the drawer. Each line contains a freedesktop desktopentry path
     def addEntriesFromDrawerFile(self):
         with open(self.drawerfile, 'r', encoding='utf-8') as f:lines=f.read().splitlines() 
+        #lines whose .desktop file is missing or unreadable right now (an app uninstalled
+        #for a while, a package upgrade in progress) stay in the drawer file, so the entry
+        #comes back
+        self.missingLines=[]
         for l in lines:
             l=l.strip() #strip newlines and whitespaces (space/tab)
             if l: # (if '') => skip emtpy lines
                 if os.path.isfile(l): #the desktopentrypath exists
-                    ex=self.newEntry(l)
+                    ex=self.newEntry(l,keepUnreadable=True)
                 else:
-                    print('ERROR in drawer file '+self.drawerfile+', '+l+' not found')
+                    print('ERROR in drawer file '+self.drawerfile+', '+l+' not found (kept)')
+                    self.keepMissingLine(l)
                     continue
+    def keepMissingLine(self, l):
+        if l not in self.missingLines: self.missingLines.append(l)
     def entries(self):
         """The drawer's own entries: the ones saved in its drawer file."""
         return [e for e in self.findChildren(DrawerEntry1) if not e.noSave]
-    def newEntry(self, path):
+    def newEntry(self, path, keepUnreadable=False):
         """A new DrawerEntry1 for path, or None if the drawer already has it or it is
         not a readable .desktop file (logged). No half-built entry is left behind for
-        saveDrawerFile to write."""
+        saveDrawerFile to write. With keepUnreadable (reading the drawer file) an
+        unreadable path is kept as a missing line instead of being dropped."""
         existing=[e.desktopentrypath for e in self.entries()]
         if path in existing:
             return None
@@ -94,10 +102,13 @@ class Drawer(QtWidgets.QWidget):
                 raise ValueError('not a .desktop file')
             ex=DrawerEntry1(path,self.opts,self)
         except Exception as e:
-            print('drawer '+self.drawerfile+': skipping '+path+': '+str(e))
+            print('drawer '+self.drawerfile+': skipping '+path+': '+str(e)
+                  +(' (kept)' if keepUnreadable else ''))
             for c in self.findChildren(DrawerEntry1):
                 if c not in before:
                     c.setParent(None)
+            if keepUnreadable:
+                self.keepMissingLine(path)
             return None
         #the same app under another path (snap/flatpak names are resolved)
         if ex.desktopentrypath in existing:
@@ -117,6 +128,8 @@ class Drawer(QtWidgets.QWidget):
             if ex is None:
                 continue
             ex.show() #a child added after the drawer is shown stays invisible until shown
+            #it was a missing line and is back: don't save it twice
+            self.missingLines=[l for l in self.missingLines if l not in (path,ex.desktopentrypath)]
             added=True
         if added:
             self.changed()
@@ -134,6 +147,8 @@ class Drawer(QtWidgets.QWidget):
             for e in self.findChildren(DrawerEntry1):
                 if not e.noSave:
                     f.write(e.desktopentrypath+'\n')
+            for l in self.missingLines:
+                f.write(l+'\n')
     @classmethod 
     def updateStyleSheets(cls):
         for i in Drawer.instancelist:

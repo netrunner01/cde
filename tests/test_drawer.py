@@ -9,7 +9,8 @@ offscreen Qt platform, with Globals filled in with just enough for the widgets
 (blank sprite pixmaps, one palette colour, the default font).
 
 Covers adding entries (drop/paste go through Drawer.addEntries), duplicates,
-non-.desktop files, Remove Entry saving at once.
+non-.desktop files, Remove Entry saving at once, lines whose .desktop file is
+missing being kept.
 
 Run: QT_QPA_PLATFORM=offscreen pytest tests/test_drawer.py
 """
@@ -185,3 +186,39 @@ def test_remove_entry_saves_at_once(env):
     d.deleteEntry(entry)     # a second call is harmless
     assert saved(f) == [b]
     assert [e.desktopentrypath for e in d.entries()] == [b]
+
+
+def test_line_of_a_missing_app_is_kept(env):
+    a, b = desktop(env, "alpha"), desktop(env, "beta")
+    gone = str(env.apps / "uninstalled.desktop")
+    f = drawerfile(env, a, gone, b)
+    d = open_drawer(env, f)
+    assert [e.desktopentrypath for e in d.entries()] == [a, b]
+    d.saveDrawerFile()
+    assert gone in saved(f)
+    d.deleteEntry(d.entries()[0])
+    assert saved(f) == [b, gone]
+
+
+def test_line_of_an_unreadable_desktop_file_is_kept(env):
+    a, b = desktop(env, "alpha"), desktop(env, "beta")
+    upgrading = env.apps / "upgrading.desktop"
+    upgrading.write_text("")             # truncated mid package upgrade
+    f = drawerfile(env, a, str(upgrading), b)
+    d = open_drawer(env, f)
+    assert [e.desktopentrypath for e in d.entries()] == [a, b]
+    d.saveDrawerFile()
+    assert saved(f) == [a, b, str(upgrading)]
+    desktop(env, "upgrading")            # the upgrade is done
+    d = open_drawer(env, f)
+    assert [e.desktopentrypath for e in d.entries()] == [a, b, str(upgrading)]
+
+
+def test_missing_app_added_again_is_saved_once(env):
+    a = desktop(env, "alpha")
+    back = str(env.apps / "back.desktop")
+    f = drawerfile(env, a, back)
+    d = open_drawer(env, f)
+    desktop(env, "back")                 # reinstalled while the drawer is open
+    assert d.addEntries([back]) is True
+    assert saved(f) == [a, back]
