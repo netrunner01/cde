@@ -657,6 +657,10 @@ class CdePanel(QtWidgets.QWidget):
         drawer='NODRAWER'
         with open(layoutfile, "w", encoding="utf-8") as f:
             for c in self.findChildren(VBox):
+                # each button on its own: don't carry the previous button's app/drawer
+                # (a clock after a launcher with a drawer used to inherit that drawer)
+                app='NOAPP'
+                drawer='NODRAWER'
                 #workspacebut
                 if c.isLeftPagerSpacer: 
                     buttontype='workspacebuttons'
