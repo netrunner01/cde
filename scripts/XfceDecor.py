@@ -22,7 +22,7 @@ import signal
 import os.path
 import sys
 signal.signal(signal.SIGINT, signal.SIG_DFL)
-from PIL import Image,ImageQt,ImageFilter,ImageEnhance,ImageDraw
+from PIL import Image,ImageFilter,ImageEnhance,ImageDraw
 from MiscFun import *
 import Globals
 #
