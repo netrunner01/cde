@@ -1000,11 +1000,13 @@ class CdePanel(QtWidgets.QWidget):
         if self.moveComboButtonInProgress:return
         #display different menus for different buttons, always display 'configure panel'
         b=self.childAt(event.pos())#these are picbuttons of various kinds
+        #but it can be None or another kind of widget, without the button flags:
+        #those get the panel menu, hence getattr below
         quitpanel=restartpanel=pickdrawerfile=deletebutton=insertbutton=0
         reposition=helpme=clearbutton=movebutton=deletedrawer=newdrawer=minimize=0
         menu = QtWidgets.QMenu(self)
         #self.positionBottomCenter()
-        if b.isLauncher:
+        if getattr(b,'isLauncher',False):
             vbox=b.parent()
             restartpanel = menu.addAction('Restart')
             quitpanel = menu.addAction('Quit')
@@ -1016,7 +1018,7 @@ class CdePanel(QtWidgets.QWidget):
             insertbutton= menu.addAction('New')
             clearbutton = menu.addAction('Show empty')
             movebutton = menu.addAction('Move')
-        elif b.isDrawer:
+        elif getattr(b,'isDrawer',False):
             restartpanel = menu.addAction('Restart')
             quitpanel = menu.addAction('Quit')
             menu.addSeparator()
