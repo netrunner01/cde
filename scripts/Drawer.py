@@ -305,6 +305,46 @@ class Drawer(QtWidgets.QWidget):
             event.acceptProposedAction()
         else:
             super(Drawer,self).dropEvent(event)
+    def clipboardEntries(self):
+        """The .desktop files on the clipboard: file URLs (Copy in a drawer or a file
+        manager), or paths (or file:// URLs) one per line of text."""
+        md=QtWidgets.QApplication.clipboard().mimeData()
+        if md is None:
+            return []
+        paths=[u.toLocalFile() for u in md.urls()] if md.hasUrls() else []
+        if not paths and md.hasText():
+            paths=[QtCore.QUrl(p.strip()).toLocalFile() if p.strip().startswith('file://') else p
+                   for p in md.text().split('\n')]
+        paths=[p.strip() for p in paths]
+        return [p for p in paths if p.endswith('.desktop') and os.path.isfile(p)]
+    def copyEntry(self, entry):
+        md=QtCore.QMimeData()
+        md.setUrls([QtCore.QUrl.fromLocalFile(entry.desktopentrypath)])
+        md.setText(entry.desktopentrypath)
+        QtWidgets.QApplication.clipboard().setMimeData(md)
+    def contextMenuEvent(self, event):
+        """Right-click on the drawer itself (its top or bottom border): an empty
+        drawer can be filled from here too."""
+        menu=QtWidgets.QMenu(self)
+        paste=menu.addAction("Paste")
+        paste.setEnabled(bool(self.clipboardEntries()))
+        menu.addSeparator()
+        slot=self.addInstallIconItem(menu)
+        menu.addSeparator()
+        close=menu.addAction("Close Drawer")
+        closeall=menu.addAction("Close All Drawers")
+        action=menu.exec_(self.mapToGlobal(event.pos()))
+        menu.deleteLater()
+        if action is None:
+            return
+        if action == paste:
+            self.addEntries(self.clipboardEntries())
+        if action == slot:
+            self.setInstallIcon(not self.hasInstallIcon())
+        if action == close:
+            self.mainwindow.closeDrawer(self)
+        if action == closeall:
+            self.mainwindow.closeAllDrawers()
 
     def keyPressEvent(self, event):
         #test this for a while: same keybindings, mainwindow
@@ -603,6 +643,10 @@ class DrawerEntry1(DrawerEntryBase):
     def contextMenuEvent(self, event):
         print('context')
         menu = QtWidgets.QMenu(self)
+        copy = menu.addAction("Copy")
+        paste = menu.addAction("Paste")
+        paste.setEnabled(bool(self.parent().clipboardEntries()))
+        menu.addSeparator()
         slot = self.parent().addInstallIconItem(menu)
         remove = menu.addAction("Remove Entry")
         remove.setEnabled(not self.noSave)
@@ -612,6 +656,10 @@ class DrawerEntry1(DrawerEntryBase):
         menu.deleteLater()
         if action is None:
             return
+        if action == copy:
+            self.parent().copyEntry(self)
+        if action == paste:
+            self.parent().addEntries(self.parent().clipboardEntries())
         if action == slot:
             self.parent().setInstallIcon(not self.parent().hasInstallIcon())
         if action == remove:

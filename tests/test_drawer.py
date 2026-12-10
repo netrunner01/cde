@@ -10,8 +10,8 @@ offscreen Qt platform, with Globals filled in with just enough for the widgets
 
 Covers adding entries (drop/paste go through Drawer.addEntries), duplicates,
 non-.desktop files, Remove Entry saving at once, lines whose .desktop file is
-missing being kept, and the Install Icon as a saved line (with the reading of
-drawer files written before it was one).
+missing being kept, the Install Icon as a saved line (with the reading of
+drawer files written before it was one), and Copy/Paste through the clipboard.
 
 Run: QT_QPA_PLATFORM=offscreen pytest tests/test_drawer.py
 """
@@ -334,3 +334,33 @@ def test_install_icon_not_installed_keeps_its_line(env, monkeypatch):
     assert shown(d) == [a]
     d.saveDrawerFile()
     assert saved(f) == [a, D.INSTALL_ICON]    # comes back when it is installed
+
+
+def test_copy_then_paste_into_another_drawer(env):
+    a, b = desktop(env, "alpha"), desktop(env, "beta")
+    src = open_drawer(env, drawerfile(env, a, b, name="Src"))
+    f = drawerfile(env, b, name="Dst")
+    dst = open_drawer(env, f)
+    src.copyEntry(src.entries()[0])
+    md = QtWidgets.QApplication.clipboard().mimeData()
+    assert [u.toLocalFile() for u in md.urls()] == [a] and md.text() == a
+    assert dst.clipboardEntries() == [a]
+    assert dst.addEntries(dst.clipboardEntries()) is True
+    assert saved(f) == [b, a]
+
+
+def test_paste_takes_paths_from_text(env):
+    a, b = desktop(env, "alpha"), desktop(env, "beta")
+    other = env.tmp / "notes.txt"
+    other.write_text("hello\n")
+    QtWidgets.QApplication.clipboard().setText(
+        "\n".join([" " + a + " ", QtCore.QUrl.fromLocalFile(b).toString(), str(other),
+                   str(env.apps / "gone.desktop"), "some words"]))
+    d = open_drawer(env, drawerfile(env))
+    assert d.clipboardEntries() == [a, b]
+
+
+def test_paste_with_nothing_usable_on_the_clipboard(env):
+    QtWidgets.QApplication.clipboard().clear()
+    d = open_drawer(env, drawerfile(env))
+    assert d.clipboardEntries() == []
