@@ -39,7 +39,13 @@ import platform_utils
 def restartPanel():
     #deze werkt niet..
     #execWSysLibNonBlock(sys.argv[0])
-    subprocess.Popen([sys.argv[0]], universal_newlines=True)
+    # cdepanel.py is started as "python3 cdepanel.py" and need not be executable;
+    # a frozen (pyinstaller) build runs itself
+    if getattr(sys, 'frozen', False):
+        cmd = [sys.argv[0]]
+    else:
+        cmd = [sys.executable, os.path.abspath(sys.argv[0])]
+    subprocess.Popen(cmd, universal_newlines=True)
     os.kill(os.getpid(), signal.SIGINT)
     sys.exit(0)
     return
