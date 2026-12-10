@@ -10,9 +10,11 @@ the panel and where the panel's bottom edge was.
 Left end: the panel menu. Right end: restore the full panel. Resting the pointer on
 the rest of the strip unfolds the panel for a peek.
 The strip reserves its own height on screen (an X11 strut).
+The push-pin under the panel's lock (PinButton) keeps a peeked panel open.
 """
 from PyQt5 import QtCore, QtGui, QtWidgets
 import Globals
+from PicButton import PicButton
 
 
 class PanelStrip(QtWidgets.QWidget):
@@ -171,3 +173,142 @@ class FoldOverlay(QtWidgets.QWidget):
         p.drawPixmap(0, 0, self.pm, 0, 0, W, k)                     # top border, riding the edge
         p.drawPixmap(0, k, self.pm, 0, H - (h - k), W, h - k)       # the rest, from the bottom up
         p.end()
+
+
+class PinButton(PicButton):
+    """Push-pin in the empty space under the lock: pinned, a panel unfolded by hovering
+    the minimized strip stays open instead of folding back."""
+    def __init__(self, panel, opts, parent):
+        super().__init__('lockbottom', 'lockbottom', 'empty', opts, parent)
+        self.panel = panel
+        self.setCheckable(True)
+        self.setChecked(bool(getattr(opts, 'panelsticky', False)))
+        self.toggled.connect(self.onToggle)
+        self.updateTip()
+
+    def updateTip(self):
+        self.setToolTip('Pinned: the panel stays open' if self.isChecked()
+                        else 'Pin: keep the panel open after unfolding it by hovering')
+
+    def onToggle(self, on):
+        self.panel.opts.panelsticky = bool(on)
+        self.updateTip()
+        self.panel.saveAll()
+        self.update()
+
+    def paintEvent(self, event):
+        # the cell scaled like every other panel sprite; the pin drawn on top as pixel
+        # art at screen pixels (scaling a 1px outline smears it at uneven sizes)
+        pc = int(self.panel.opts.panelcolor)
+        dpr = self.devicePixelRatioF()
+        w, h = int(round(self.width() * dpr)), int(round(self.height() * dpr))
+        if w <= 0 or h <= 0:
+            return
+        key = (self.isChecked(), Globals.colorshash.get('ts_color_%d' % pc), Globals.colorshash.get('bs_color_%d' % pc),
+               Globals.IMG['lockbottom'].img.cacheKey(), w, h)
+        if getattr(self, '_pinKey', None) != key:
+            self._pinKey, self._pinImg = key, pin_sprite(Globals.IMG['lockbottom'].img, self.isChecked(), pc, w, h)
+            self._pinImg.setDevicePixelRatio(dpr)
+        p = QtGui.QPainter(self)
+        p.drawPixmap(0, 0, self._pinImg)
+        p.end()
+
+
+#: the lock sprite's greys: light edge, body, dark right edge, black bottom
+PIN_GREYS = {'W': '#dddfdc', 'g': '#929491', 'k': '#414240', '#': '#000100'}
+
+
+PIN_SIZE = 1.1      # the pin, relative to its first design in sprite pixels
+
+
+def _pin_shapes(pinned, s=1.0):
+    """Parts of a push-pin, axis vertical through pixel centres, needle down:
+    (x0, y0, x1, y1, kind); kind 'n' is the needle (always one pixel wide)."""
+    return [(-4.4 * s, -8.4 * s, 4.4 * s, -4.6 * s, 'cap'), (-2.4 * s, -4.6 * s, 2.4 * s, 0.4 * s, 'collar'),
+            (-5.4 * s, 0.6 * s, 5.4 * s, 2.4 * s, 'flange'),
+            (-0.4, 2.6 * s, 0.4, (4.4 if pinned else 8.4) * s, 'n')]
+
+
+def pin_pixels(pinned, s=1.0):
+    """{(x, y): code} of the pin: upright with the needle stuck in when pinned, lying
+    on its side (needle to the left) when not. Shaded like the lock: light top/left
+    edge, dark right/bottom edge, and the lock's etched outline (s: shadow on the
+    top/left side, T: highlight on the bottom/right)."""
+    shapes = _pin_shapes(pinned, s)
+
+    def part(x, y):
+        u, v = (x, y) if pinned else (y, -x)          # lying: turned a quarter
+        for x0, y0, x1, y1, kind in shapes:
+            if x0 <= u <= x1 and y0 <= v <= y1:
+                if kind == 'cap' and abs(u) >= 4 * s and v <= -8 * s:
+                    return None                       # rounded cap
+                return kind
+        return None
+
+    n = int(14 * max(1.0, s)) + 1
+    R = range(-n, n + 1)
+    inside = {(x, y): part(x, y) for x in R for y in R}
+    out = {}
+    for (x, y), k in inside.items():
+        if k is None:
+            continue
+        if k == 'n':
+            out[(x, y)] = '#'
+            continue
+        up, left = inside.get((x, y - 1)), inside.get((x - 1, y))
+        down, right = inside.get((x, y + 1)), inside.get((x + 1, y))
+        if down in (None, 'n') and k != 'collar':
+            out[(x, y)] = '#'
+        elif right in (None, 'n'):
+            out[(x, y)] = 'k'
+        elif up in (None, 'n') or left in (None, 'n'):
+            out[(x, y)] = 'W'
+        else:
+            out[(x, y)] = 'g'
+
+    def pocket(x, y):
+        # outside, but hemmed in along the pin's axis (under the cap / above the
+        # flange, beside the collar): no outline there, it only makes dots
+        reach = range(1, int(round(7 * s)) + 1)
+        if pinned:
+            return any(inside.get((x, y - d)) for d in (1, 2)) and any(inside.get((x, y + d)) for d in reach)
+        return any(inside.get((x - d, y)) for d in (1, 2)) and any(inside.get((x + d, y)) for d in reach)
+
+    for (x, y), k in inside.items():
+        if k is not None:
+            continue
+        side = inside.get((x + 1, y)) if pinned else inside.get((x, y + 1))      # the collar's own sides
+        side2 = inside.get((x - 1, y)) if pinned else inside.get((x, y - 1))
+        if pocket(x, y) and not ((side == 'collar') or (side2 == 'collar')):
+            continue
+        if not pinned and inside.get((x - 1, y)) == 'flange':
+            continue                                  # lying: the flange's cap side
+        if inside.get((x + 1, y)) or inside.get((x, y + 1)):
+            out[(x, y)] = 's'
+        elif inside.get((x - 1, y)) or inside.get((x, y - 1)):
+            out[(x, y)] = 'T'
+    return out
+
+
+def pin_sprite(bg, pinned, panelcolor, w, h):
+    """The 'lockbottom' cell scaled to w x h screen pixels with the pin drawn in at
+    screen pixels: each pin pixel is t x t screen pixels (t = the panel's scale,
+    rounded down), the pin PIN_SIZE times its sprite-pixel design. Its box is centred
+    under the lock (sprite column 17.5) at sprite row 17.5, at whole screen pixels."""
+    f = h / 39.0                                  # screen pixels per sprite pixel
+    t = max(1, int(f + 0.05))                     # screen pixels per pin pixel (never coarser than the design)
+    px = pin_pixels(pinned, PIN_SIZE * f / t)
+    img = bg.scaled(w, h, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation).toImage() \
+        .convertToFormat(QtGui.QImage.Format_ARGB32)
+    xs = [x for x, y in px]
+    ys = [y for x, y in px]
+    ox = int(round(17.5 * f - t * (min(xs) + max(xs) + 1) / 2.0))
+    oy = int(round(17.5 * f - t * (min(ys) + max(ys) + 1) / 2.0))
+    cols = dict(PIN_GREYS)
+    cols['s'] = Globals.colorshash.get('bs_color_%d' % panelcolor, '#404040')
+    cols['T'] = Globals.colorshash.get('ts_color_%d' % panelcolor, '#ffffff')
+    p = QtGui.QPainter(img)
+    for (x, y), c in px.items():
+        p.fillRect(ox + x * t, oy + y * t, t, t, QtGui.QColor(cols[c]))
+    p.end()
+    return QtGui.QPixmap.fromImage(img)

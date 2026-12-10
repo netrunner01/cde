@@ -221,6 +221,7 @@ class CdePanel(QtWidgets.QWidget):
         defaultopts.sharp=2
         defaultopts.ncolors=8
         defaultopts.nworkspaces=6
+        defaultopts.panelsticky=False   # the push-pin under the lock: a peeked panel stays open
         defaultopts.panelcolor=5
         defaultopts.workspacecolors=[0, 8, 5, 6, 7, 2, 2, 2, 2, 2, 2]
         defaultopts.workspacelabels=['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
@@ -1144,10 +1145,12 @@ class CdePanel(QtWidgets.QWidget):
 
     def _peekCheck(self):
         """While peeking: fold back after ~10 s with the pointer outside the panel and its
-        drawers, and no menu open."""
+        drawers, and no menu open; never while the push-pin is pinned."""
         if not getattr(self,'_peek',False) or not self.isVisible():
             self._peek=False
             self._peekTimer.stop(); return
+        if getattr(self.opts,'panelsticky',False):
+            self._peekOut=0; return     # pinned: stays open; unpinning starts the ~10 s afresh
         if getattr(self,'_folding',False) or QtWidgets.QApplication.activePopupWidget() is not None:
             self._peekOut=0; return
         pos=QtGui.QCursor.pos()
@@ -1465,7 +1468,8 @@ class CdePanel(QtWidgets.QWidget):
        self.vbox = VBox(self.hbox)
        b = PicButton('bordertopsquareunfocussed','bordertopsquareunfocussed','empty',opts,self.vbox)
        b = PicButtonCommand('lockwithbg','lockwithbgpressed','',self.opts.lockbuttoncommand,opts,self.vbox)
-       b = PicButton('lockbottom','lockbottom','empty',opts,self.vbox)
+       from PanelStrip import PinButton
+       self.pinButton = PinButton(self,opts,self.vbox)
        b = PicButton('borderbottomsquareunfocussed','borderbottomsquareunfocussed','empty',opts,self.vbox)
        self.vbox.initAfterFilling()
     def insertExitButton(self,opts):
