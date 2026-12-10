@@ -27,6 +27,7 @@ import process_launch
 import os
 from xdg import DesktopEntry
 from ColorFun import *
+from JosQPainter import draw_crisp
 import re
 from math import sqrt
 import tempfile
@@ -215,7 +216,7 @@ class JosQPainter1 (QtGui.QPainter):
         wpn=float(wp)/hp*hpn #new w for pixmap perserve aspect
         dxn=(w-wpn)/2.0 #offsets for centering
         dyn=(h-hpn)/2.0
-        QtGui.QPainter.drawPixmap(self,int(dxn),int(dyn),int(wpn),int(hpn), pixmap)
+        draw_crisp(self, dxn, dyn, wpn, hpn, pixmap)
    def drawPixmapLeft(self, rect, marginfac, xoffsetfrac, pixmap):
         w=rect.width()
         h=rect.height()
@@ -228,7 +229,7 @@ class JosQPainter1 (QtGui.QPainter):
         wpn=float(wp)/hp*hpn #new w for pixmap perserve aspect
         dxn=float(h)*xoffsetfrac#widths differ so left marginfrac must be frac of height for straight margin
         dyn=(h-hpn)/2.0
-        QtGui.QPainter.drawPixmap(self,int(dxn),int(dyn),int(wpn),int(hpn), pixmap)
+        draw_crisp(self, dxn, dyn, wpn, hpn, pixmap)
 
 #icon label for inside button, adapts to state of button:
 #will look 'pressed' if the button if pressed

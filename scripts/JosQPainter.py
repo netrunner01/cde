@@ -25,6 +25,52 @@
 #import sys
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+# Icons are pixel art at a native size (mostly 48 px). Resampling them to an
+# arbitrary panel size blurs them (bilinear) or gives uneven pixels (nearest).
+# crisp_size keeps the native size or a whole multiple when the target is
+# within _CRISP_TOL of one. Otherwise crisp_pixmap doubles pixels up to the
+# next whole multiple and area-averages down from there ("sharp bilinear"),
+# which keeps edges sharp with even pixels. Results are cached.
+_CRISP_TOL = 0.08
+_crisp_cache = {}
+
+def crisp_size(wp, hp, tw, th):
+    """Size to actually draw a wp x hp icon asked to fill tw x th."""
+    if wp <= 0 or hp <= 0 or tw <= 0 or th <= 0:
+        return tw, th
+    f = min(float(tw) / wp, float(th) / hp)
+    k = max(1, int(round(f)))
+    if abs(f - k) <= _CRISP_TOL * f:
+        return wp * k, hp * k
+    return tw, th
+
+def crisp_pixmap(pixmap, tw, th):
+    wp, hp = pixmap.width(), pixmap.height()
+    if (tw, th) == (wp, hp) or wp <= 0 or hp <= 0 or tw <= 0 or th <= 0:
+        return pixmap
+    key = (pixmap.cacheKey(), tw, th)
+    hit = _crisp_cache.get(key)
+    if hit is not None:
+        return hit
+    if tw > wp or th > hp:
+        k = max(-(-tw // wp), -(-th // hp))
+        out = pixmap.scaled(wp * k, hp * k, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.FastTransformation)
+        if (wp * k, hp * k) != (tw, th):
+            out = out.scaled(tw, th, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
+    else:
+        out = pixmap.scaled(tw, th, QtCore.Qt.IgnoreAspectRatio, QtCore.Qt.SmoothTransformation)
+    if len(_crisp_cache) > 512:
+        _crisp_cache.clear()
+    _crisp_cache[key] = out
+    return out
+
+def draw_crisp(painter, x, y, w, h, pixmap):
+    """Draw pixmap centred in the box (x, y, w, h) at crisp_size, 1:1 on whole pixels."""
+    dw, dh = crisp_size(pixmap.width(), pixmap.height(), int(round(w)), int(round(h)))
+    dx = int(round(x + (w - dw) / 2.0))
+    dy = int(round(y + (h - dh) / 2.0))
+    QtGui.QPainter.drawPixmap(painter, dx, dy, crisp_pixmap(pixmap, dw, dh))
+
 class JosQPainter(QtGui.QPainter):
     def __init__(self, parent=None):
         super(JosQPainter, self).__init__(parent)
@@ -45,7 +91,7 @@ class JosQPainter(QtGui.QPainter):
         wpn = float(wp) / hp * hpn  # new w for pixmap preserve aspect
         dxn = (w - wpn) / 2.0  # offsets for centering
         dyn = (h - hpn) / 2.0
-        QtGui.QPainter.drawPixmap(self, int(dxn), int(dyn), int(wpn), int(hpn), pixmap)
+        draw_crisp(self, dxn, dyn, wpn, hpn, pixmap)
     
     def drawPixmapLeft(self, rect, leftmarginfrac, heightfrac, yoffsetfrac, pixmap):
         w = rect.width()
@@ -60,7 +106,7 @@ class JosQPainter(QtGui.QPainter):
         wpn = float(wp) / hp * hpn  # new w for pixmap preserve aspect
         dxn = float(w) * leftmarginfrac
         dyn = (h - hpn) / 2.0 + h * yoffsetfrac
-        QtGui.QPainter.drawPixmap(self, int(dxn), int(dyn), int(wpn), int(hpn), pixmap)
+        draw_crisp(self, dxn, dyn, wpn, hpn, pixmap)
 
 # MAKE TEST WIDGET WHEN THIS FILE IS RUN AS PROGRAM
 class Test(QtWidgets.QWidget):
