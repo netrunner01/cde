@@ -1000,7 +1000,9 @@ class CdePanel(QtWidgets.QWidget):
         reposition=helpme=clearbutton=movebutton=deletedrawer=newdrawer=minimize=0
         menu = QtWidgets.QMenu(self)
         #self.positionBottomCenter()
-        if b.isLauncher:
+        #off a button b can be None or another widget (the bottom row of a VBox
+        #when the panel height isn't 85): that gets the panel menu
+        if getattr(b,'isLauncher',False):
             vbox=b.parent()
             restartpanel = menu.addAction('Restart')
             quitpanel = menu.addAction('Quit')
@@ -1012,7 +1014,7 @@ class CdePanel(QtWidgets.QWidget):
             insertbutton= menu.addAction('New')
             clearbutton = menu.addAction('Show empty')
             movebutton = menu.addAction('Move')
-        elif b.isDrawer:
+        elif getattr(b,'isDrawer',False):
             restartpanel = menu.addAction('Restart')
             quitpanel = menu.addAction('Quit')
             menu.addSeparator()
