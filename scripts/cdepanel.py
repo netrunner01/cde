@@ -1073,6 +1073,36 @@ class CdePanel(QtWidgets.QWidget):
         self.activateWindow()
         self.raise_()
 
+    # the top-left handle button: the panel's own menu, like the window menu of a CDE window
+    def showPanelMenu(self,pos=None,above=False):
+        menu=QtWidgets.QMenu(self)
+        minimize=menu.addAction('Minimize')
+        windows=menu.addAction('Window List...')
+        menu.addSeparator()
+        configure=menu.addAction('Settings...')
+        helpme=menu.addAction('Help')
+        menu.addSeparator()
+        restart=menu.addAction('Restart Panel')
+        quitp=menu.addAction('Quit Panel')
+        if pos is None:
+            pos=QtGui.QCursor.pos()
+        if above:
+            pos=QtCore.QPoint(pos.x(),pos.y()-menu.sizeHint().height())
+        action=menu.exec_(pos)
+        menu.deleteLater()
+        if action==minimize:
+            self.minimizePanel()
+        elif action==windows:
+            self.showWindowList()
+        elif action==configure:
+            self.openConfigDialog()
+        elif action==helpme:
+            self.openHelpDialog()
+        elif action==restart:
+            restartPanel()
+        elif action==quitp:
+            exitProgram()
+
     # restartPanel moved to process_launch.py (Phase 4); imported at top.
 
 
@@ -1317,6 +1347,8 @@ class CdePanel(QtWidgets.QWidget):
        self.vbox.setToolTip('Ctrl-Mousewheel:resize, Shift-Mousewheel: sharpen ')
        b = PicButton('bordertopsquareunfocussed','bordertopsquareunfocussed','empty',opts,self.vbox)
        b = PicButton('handleleftbutton','handleleftbutton','empty',opts,self.vbox)
+       b.setToolTip('Panel menu')
+       b.clicked.connect(lambda _=False, btn=b: self.showPanelMenu(btn.mapToGlobal(QtCore.QPoint(0,0)),above=True))
        b = PicButton('handleleftmiddle','handleleftmiddle','empty',opts,self.vbox)
        b = PicButton('borderbottomsquareunfocussed','borderbottomsquareunfocussed','empty',opts,self.vbox)
        self.vbox.initAfterFilling()
