@@ -1108,6 +1108,7 @@ class CdePanel(QtWidgets.QWidget):
         b.fileicon=''
         b.update()
         b.setToolTip('')
+        self.saveAll()
     def deleteDrawerButton(self,b):
         bnew = PicButtonToggle('drawerbuttonempty','drawerbuttonempty','empty',self.opts,b.parent())
         bnew.isDrawer=True
@@ -1179,6 +1180,8 @@ class CdePanel(QtWidgets.QWidget):
         self.positionBottomCenter()
         self.rescaleDrawers()
         self.positionDrawers()
+        #New, Delete button and Move end here: save the layout (saveAll waits 3 s)
+        self.saveAll()
 
     def mouseMoveEvent(self, event):
         #moveComboButton has started
