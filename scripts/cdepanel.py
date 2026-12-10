@@ -155,6 +155,27 @@ from imaging import colorMap, replaceColorsInPixmap
 from process_launch import restartPanel, exitProgram, findAppBrowser
 
 
+# busy light (see CdePanel.updateBlinkerList)
+def launchedProcessGone(pid):
+    """True when process pid has ended. A child of the panel that has ended is
+    reaped here, otherwise it would linger as a zombie and still look alive."""
+    if os.name!='posix': return False
+    try:
+        if os.waitpid(pid,os.WNOHANG)[0]==pid: return True
+    except ChildProcessError: pass   # not a child of the panel (eg started by gtk-launch)
+    try:
+        os.kill(pid,0)               # signal 0: only checks that the pid exists
+    except ProcessLookupError: return True
+    except PermissionError: return False   # exists, owned by someone else
+    return False
+
+def pruneBlinkerList(blinkerList,gone=launchedProcessGone):
+    """Drop the pids of launched processes that have ended. Placeholders such as
+    'dummypid' are left alone."""
+    for pid in list(blinkerList):
+        if isinstance(pid,int) and gone(pid):
+            blinkerList.remove(pid)
+
 
 #positioning of contained vboxes
 class HBox(QtWidgets.QWidget):
@@ -1696,6 +1717,10 @@ class CdePanel(QtWidgets.QWidget):
 
     #see WorkspaceFuncs.py: Run
     def updateBlinkerList(self):
+        #a launch also ends when its process does: not every app maps a window owned
+        #by the pid that was launched (wrapper scripts, single-instance apps that hand
+        #over to a running copy and exit, apps that fail to start)
+        pruneBlinkerList(Globals.blinkerList)
         wins = ewmh.getClientList()
         #print('-----------------')
         #print(Globals.blinkerList)
