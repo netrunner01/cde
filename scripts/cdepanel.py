@@ -782,6 +782,7 @@ class CdePanel(QtWidgets.QWidget):
     background-color:   {bg_menu};
     border-style:       solid;
     padding:        2px;
+    padding-right:  18px;
     color:          {fg_menu};
     border-width:       1px;
         }}
@@ -795,6 +796,7 @@ class CdePanel(QtWidgets.QWidget):
     color:          {fg_menu};
     border-style:       solid;
     padding:        2px;
+    padding-right:  18px;
     border-width:       1px;
         }}
 
