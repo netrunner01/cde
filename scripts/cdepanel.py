@@ -1039,9 +1039,6 @@ class CdePanel(QtWidgets.QWidget):
             menu.addSeparator()
             configure = menu.addAction('Settings')
             helpme = menu.addAction('Help')
-            menu.addSeparator()
-            restartpanel = menu.addAction('Restart')
-            quitpanel = menu.addAction('Quit')
         elif getattr(b,'isDrawer',False):
             deletedrawer= menu.addAction('Hide drawer')
             pickdrawerfile = menu.addAction('Pick drawer file')
@@ -1049,9 +1046,6 @@ class CdePanel(QtWidgets.QWidget):
             menu.addSeparator()
             configure = menu.addAction('Settings')
             helpme = menu.addAction('Help')
-            menu.addSeparator()
-            restartpanel = menu.addAction('Restart')
-            quitpanel = menu.addAction('Quit')
         else:
             restartpanel = menu.addAction('Restart')
             quitpanel = menu.addAction('Quit')

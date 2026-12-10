@@ -174,8 +174,8 @@ def menu(qt, monkeypatch):
 
 
 PANEL_MENU = ["Restart", "Quit", "Minimize", "Re-position", "Settings", "Help"]
-# a launcher's or drawer arrow's menu ends with these
-BUTTON_MENU_TAIL = ["Restart", "Quit"]
+# Restart and Quit are only in the panel's own menu
+BUTTON_MENU_TAIL = []
 
 
 def test_no_child_gets_panel_menu(menu):
