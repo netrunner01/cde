@@ -167,7 +167,7 @@ class Drawer(QtWidgets.QWidget):
                 self.mainwindow.positionDrawers()
             event.acceptProposedAction()
         else:
-            super(Button,self).dropEvent(event)
+            super(Drawer,self).dropEvent(event)
 
     def keyPressEvent(self, event):
         #test this for a while: same keybindings, mainwindow
@@ -502,7 +502,7 @@ class DrawerEntry1(DrawerEntryBase):
         for w in self.findChildren(QtWidgets.QLabel):w.pmUp()
         super(DrawerEntryBase, self).mouseReleaseEvent(e)
         #convert freedesktop entry to url for mimedata
-        url=QtCore.QUrl(self.desktopentrypath)
+        url=QtCore.QUrl.fromLocalFile(self.desktopentrypath)
         urls=[url]
         mimeData = QtCore.QMimeData()
         mimeData.setUrls(urls) 

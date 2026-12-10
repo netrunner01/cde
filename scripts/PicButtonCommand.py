@@ -349,7 +349,7 @@ class PicButtonCommandLauncher1(PicButtonCommand):
         if e.buttons() == QtCore.Qt.RightButton:
             return
         #convert freedesktop entry to url for mimedata
-        url=QtCore.QUrl(self.desktopentrypath)
+        url=QtCore.QUrl.fromLocalFile(self.desktopentrypath)
         urls=[url]
         mimeData = QtCore.QMimeData()
         mimeData.setUrls(urls) 
