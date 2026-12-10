@@ -243,6 +243,7 @@ class CdePanel(QtWidgets.QWidget):
         defaultopts.greyicons=True
         defaultopts.nitemsindrawers=8
         defaultopts.paneliconopacity=1
+        defaultopts.kbdflag=True   # keyboard layout flag right of the pager (hidden without XKB layouts)
 
         #add defaults to given opts in 'config' file  if missing in 'config' file, else leave unchanged
         opts.addMissing(defaultopts)
@@ -1350,7 +1351,15 @@ class CdePanel(QtWidgets.QWidget):
        exitb = PagerColumn.ExitButton('exitbutton','exitbuttonpressed','',self.opts.exitbuttoncommand,opts,self.vbox)
        b = PicButton('borderbottomsquareunfocussed','borderbottomsquareunfocussed','empty',opts,self.vbox)
        self.vbox.initAfterFilling()
-       self.pagerColumn = PagerColumn.Column(self.vbox,busy,exitb)
+       # the keyboard layout flag (KbdLayout.py) goes level with the lock
+       flag = None
+       if getattr(self.opts,'kbdflag',True):
+           try:
+               import KbdLayout
+               flag = self.kbdFlag = KbdLayout.KbdFlag(self,self.vbox)
+           except Exception as ex:
+               print('keyboard flag: '+repr(ex))
+       self.pagerColumn = PagerColumn.Column(self.vbox,busy,exitb,flag)
 
     def insertComboButton(self,opts,desktopentrypath,drawerfile):
         #b = PicButtonToggle('drawerbuttonempty','drawerbuttonempty','empty',opts,self.vbox)
