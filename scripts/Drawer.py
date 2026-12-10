@@ -74,10 +74,60 @@ class Drawer(QtWidgets.QWidget):
             l=l.strip() #strip newlines and whitespaces (space/tab)
             if l: # (if '') => skip emtpy lines
                 if os.path.isfile(l): #the desktopentrypath exists
-                    ex=DrawerEntry1(l,self.opts,self)
+                    ex=self.newEntry(l)
                 else:
                     print('ERROR in drawer file '+self.drawerfile+', '+l+' not found')
                     continue
+    def entries(self):
+        """The drawer's own entries: the ones saved in its drawer file."""
+        return [e for e in self.findChildren(DrawerEntry1) if not e.noSave]
+    def newEntry(self, path):
+        """A new DrawerEntry1 for path, or None if the drawer already has it or it is
+        not a readable .desktop file (logged). No half-built entry is left behind for
+        saveDrawerFile to write."""
+        existing=[e.desktopentrypath for e in self.entries()]
+        if path in existing:
+            return None
+        before=self.findChildren(DrawerEntry1)
+        try:
+            if not path.endswith('.desktop'):
+                raise ValueError('not a .desktop file')
+            ex=DrawerEntry1(path,self.opts,self)
+        except Exception as e:
+            print('drawer '+self.drawerfile+': skipping '+path+': '+str(e))
+            for c in self.findChildren(DrawerEntry1):
+                if c not in before:
+                    c.setParent(None)
+            return None
+        #the same app under another path (snap/flatpak names are resolved)
+        if ex.desktopentrypath in existing:
+            ex.setParent(None)
+            return None
+        return ex
+    def addEntries(self, paths):
+        """Add .desktop files to the drawer (dropped or pasted). Paths the drawer
+        already has, missing files and anything that is not a readable .desktop
+        file are skipped. If anything was added the drawer is saved and placed
+        again, and True is returned."""
+        added=False
+        for path in paths:
+            if not path or not os.path.isfile(path):
+                continue
+            ex=self.newEntry(path)
+            if ex is None:
+                continue
+            ex.show() #a child added after the drawer is shown stays invisible until shown
+            added=True
+        if added:
+            self.changed()
+        return added
+    def changed(self):
+        """Entries were added or removed: lay out, save, and let the main window place
+        the drawer again (it doesn't know where its button is)."""
+        self.positionEntriesAndResizeDrawer()
+        self.saveDrawerFile()
+        if hasattr(self,'mainwindow'):
+            self.mainwindow.positionDrawers()
     def saveDrawerFile(self):
         print('SAVING DRAWER FILE '+self.drawerfile)
         with open(self.drawerfile, 'w', encoding='utf-8') as f:
@@ -135,9 +185,10 @@ class Drawer(QtWidgets.QWidget):
         #hmm this is too much 'Later' because the self.height is still  old height from 
         #before deleting then. And we rely on positioning on the self.height. So :
         #entry.deleteLater() #          v-------------------------------------/
+        if entry.parent() is not self: return
         entry.setParent(None) #delete NOW instead
-        self.positionEntriesAndResizeDrawer()
-        self.move(self.x0,self.y0bottom-self.height())
+        #save now: a drawer that closes because an app was started from it isn't saved
+        self.changed()
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls(): 
             event.acceptProposedAction()
@@ -148,23 +199,9 @@ class Drawer(QtWidgets.QWidget):
     #see /usr/share/applications and drag icons here
     def dropEvent(self, event):
         if event.mimeData().hasUrls():
-            for url in event.mimeData().urls():
-                #print(url)
-                desktopentrypath=str(url.toLocalFile())
-                self.ex=DrawerEntry1(desktopentrypath,self.opts,self)
-                self.ex.show() #UUUUMMMM .... it remained invisible until this 'show'!!! WHY. It is parented after all
-                #remember for save
-                self.positionEntriesAndResizeDrawer()
-                self.saveDrawerFile()
-                self.positionEntriesAndResizeDrawer()
-                #These were stored at time of creation of drawer. maybe do this in positionEntriesAndResizeDrawer?
-                #y of widget is top so to preserve bottom position (ontop of main window) do this
-                #                              v---------------------------------------------/
-                self.move(self.x0,self.y0bottom-self.height())
-                # but doesnt work if mainwin was resized while drawer was open. Main window must place
-                # the drawer because drawer itself doesnt know about its required position so call
-                # mainwindow function instead
-                self.mainwindow.positionDrawers()
+            #file:// URLs, or a plain path from a drag source that sends one as a URL;
+            #addEntries skips duplicates and non-.desktop files, saves and re-places the drawer
+            self.addEntries([str(u.toLocalFile() or u.path()) for u in event.mimeData().urls()])
             event.acceptProposedAction()
         else:
             super(Drawer,self).dropEvent(event)
