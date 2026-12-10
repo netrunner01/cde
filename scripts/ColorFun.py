@@ -107,6 +107,17 @@ def convertPixmap(pixmap, brightness, contrast, saturation, sharpness):
         print('Error in convertPixmap: '+str(e))
         return pixmap
 
+#True if black text reads better than white on this colour ('#rrggbb'): its
+#relative luminance (as defined for WCAG) is above 0.25. For drawer entry labels.
+def isLightColor(color):
+    try:
+        h=color.lstrip('#')
+        r,g,b=[int(h[i:i+2],16)/255.0 for i in (0,2,4)]
+    except (AttributeError,ValueError):
+        return False
+    lin=lambda c: c/12.92 if c<=0.03928 else ((c+0.055)/1.055)**2.4
+    return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b) > 0.25
+
 #icon in pixbut is no global resource yet, but file. maybe later
 #returns the width
 #for drawer entries

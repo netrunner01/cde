@@ -29,8 +29,6 @@ from xdg import DesktopEntry
 from ColorFun import *
 import re
 from math import sqrt
-import tempfile
-import shutil
 
 #The Install Icon (CDE's subpanel install control): it opens an app finder and keeps
 #the drawer open, so apps can be dragged in. It is a line of the drawer file like any
@@ -456,6 +454,50 @@ class ButtonLabel(QtWidgets.QLabel):
             else: painter.drawPixmapCenter(event.rect(),self.marginfac, self.img)
             painter.end()
 
+class TextLabel(ButtonLabel):
+    """A drawer entry's name: the background like ButtonLabel, with the text painted
+    directly at the label's real size in the panel font, black on a light panel
+    colour and white on a dark one."""
+    #text size: this fraction of the entry height, or Globals.fontSize if larger
+    TEXTFRAC=0.36
+    def __init__(self,text,opts,pmup,pmdown,parent=None):
+        super(TextLabel,self).__init__('',1,None,pmup,pmdown,parent)
+        self.text=text
+        self.opts=opts
+    @classmethod
+    def textFont(cls,opts,h,scale):
+        """The font for the text of an entry h pixels high, at this scale factor."""
+        font=QtGui.QFont(Globals.font)
+        font.setStyleName(Globals.fontStyle)
+        font.setPixelSize(max(1,int(max(Globals.fontSize*scale,h*cls.TEXTFRAC))))
+        if getattr(opts,'fontantialias',True):
+            font.setStyleStrategy(QtGui.QFont.PreferAntialias)
+        else:
+            font.setStyleStrategy(QtGui.QFont.NoAntialias)
+        return font
+    @classmethod
+    def width0(cls,text,opts,h0):
+        """Unscaled width of the label for text: the text with a margin of h0/4 on
+        either side."""
+        fm=QtGui.QFontMetrics(cls.textFont(opts,h0,1))
+        return int(h0*0.5)+fm.horizontalAdvance(text)
+    def paintEvent(self, event):
+        super(TextLabel, self).paintEvent(event)
+        h=self.height()
+        font=self.textFont(self.opts,h,Globals.scalefactor)
+        try:
+            light=isLightColor(Globals.colorshash['bg_color_'+str(self.opts.panelcolor)])
+        except (AttributeError,KeyError):
+            light=False
+        painter=QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.TextAntialiasing,
+                              font.styleStrategy()!=QtGui.QFont.NoAntialias)
+        painter.setFont(font)
+        painter.setPen(QtGui.QColor('#000000') if light else QtGui.QColor('#ffffff'))
+        x=int(h*0.25)
+        painter.drawText(QtCore.QRect(x,0,self.width()-x,h),QtCore.Qt.AlignVCenter|QtCore.Qt.AlignLeft,self.text)
+        painter.end()
+
 class DrawerEntryBase(QtWidgets.QPushButton):
     def __init__(self,h0,fac,parent=None):
         super(DrawerEntryBase,self).__init__(parent)
@@ -606,16 +648,10 @@ class DrawerEntry1(DrawerEntryBase):
         self.icon.setScaledContents(True)
         self.icon.setAttribute(QtCore.Qt.WA_TranslucentBackground, True)
 
-        tmpdir=tempfile.mkdtemp('','cdemotif')
-        tempiconfile=os.path.normpath(os.path.join(tmpdir,'CDEpanel-iconlabel.png'))
-        #self.labelwidth=createTextIcon(tempiconfile,labeltext)+20
-        #20221106 GLOBAL FONTSIZE SEEMS TO HAVE NO EFFECT: BECAUSE ICON SIZE IS SCALED TO DRAWERITEM HEIGHT
-        #self.labelwidth=createTextIcon(self.labeltext,Globals.fontSize,tempiconfile,self.opts)+20
-        self.labelwidth=createTextIcon(self.labeltext,20,tempiconfile,self.opts)
-
-        #20221109
-        #todo use fontmetrics for this--------v
-        self.label= ButtonLabel(tempiconfile,.4,'left','drawerentry','drawerentrypressed',self)
+        #the label text is painted at its real size (it used to be rendered at 20px into
+        #a picture and scaled down to about 10px, which blurred it); measured the same way
+        self.labelwidth=TextLabel.width0(self.labeltext,self.opts,H0)
+        self.label= TextLabel(self.labeltext,self.opts,'drawerentry','drawerentrypressed',self)
         self.label.w0=self.labelwidth
         self.label.h0=H0
         self.label.setScaledContents(True)
@@ -637,8 +673,6 @@ class DrawerEntry1(DrawerEntryBase):
         self.clicked.connect(self.runApp)
 
         self.setGeom(None)
-
-        shutil.rmtree(tmpdir)
 
     def contextMenuEvent(self, event):
         print('context')

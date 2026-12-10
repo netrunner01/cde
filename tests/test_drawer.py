@@ -11,7 +11,8 @@ offscreen Qt platform, with Globals filled in with just enough for the widgets
 Covers adding entries (drop/paste go through Drawer.addEntries), duplicates,
 non-.desktop files, Remove Entry saving at once, lines whose .desktop file is
 missing being kept, the Install Icon as a saved line (with the reading of
-drawer files written before it was one), and Copy/Paste through the clipboard.
+drawer files written before it was one), Copy/Paste through the clipboard,
+and entry labels painted at their real size.
 
 Run: QT_QPA_PLATFORM=offscreen pytest tests/test_drawer.py
 """
@@ -42,7 +43,9 @@ class _Sprites(dict):
     """Globals.IMG stand-in: every sprite tag is a small blank pixmap."""
 
     def __missing__(self, key):
-        self[key] = types.SimpleNamespace(img=QtGui.QPixmap(9, 9))
+        pm = QtGui.QPixmap(9, 9)
+        pm.fill(QtGui.QColor("#808080"))
+        self[key] = types.SimpleNamespace(img=pm)
         return self[key]
 
 
@@ -364,3 +367,43 @@ def test_paste_with_nothing_usable_on_the_clipboard(env):
     QtWidgets.QApplication.clipboard().clear()
     d = open_drawer(env, drawerfile(env))
     assert d.clipboardEntries() == []
+
+
+@pytest.mark.parametrize("colour,light", [("#ffffff", True), ("#c6b2a8", True), ("#000000", False),
+                                          ("#686f82", False), ("#4f4f50", False), ("bogus", False),
+                                          (None, False)])
+def test_is_light_color(colour, light):
+    import ColorFun
+    assert ColorFun.isLightColor(colour) is light
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5, 2.0])
+@pytest.mark.parametrize("fontsize", [10, 14, 30])
+def test_label_text_fits_its_label(env, monkeypatch, scale, fontsize):
+    monkeypatch.setattr(Globals, "scalefactor", scale)
+    monkeypatch.setattr(Globals, "fontSize", fontsize)
+    short = desktop(env, "vi")
+    long_ = desktop(env, "libreoffice-calc-with-a-long-name")
+    d = open_drawer(env, drawerfile(env, short, long_))
+    for e in d.entries():
+        lab = e.label
+        h = lab.height()
+        fm = QtGui.QFontMetrics(D.TextLabel.textFont(env.opts, h, scale))
+        assert int(h * 0.25) + fm.horizontalAdvance(lab.text) <= lab.width(), (lab.text, lab.width())
+
+
+def _label_pixels(env, panel_bg, monkeypatch):
+    monkeypatch.setitem(Globals.colorshash, "bg_color_5", panel_bg)
+    d = open_drawer(env, drawerfile(env, desktop(env, "writer")))
+    img = d.entries()[0].label.grab().toImage()
+    return {img.pixelColor(x, y).name() for x in range(img.width()) for y in range(img.height())}
+
+
+def test_label_is_black_on_a_light_panel(env, monkeypatch):
+    px = _label_pixels(env, "#e0e0e0", monkeypatch)
+    assert "#000000" in px and "#ffffff" not in px
+
+
+def test_label_is_white_on_a_dark_panel(env, monkeypatch):
+    px = _label_pixels(env, "#303040", monkeypatch)
+    assert "#ffffff" in px and "#000000" not in px
