@@ -1821,11 +1821,10 @@ Please do 'sudo apt install libgtk-3-0-dbg' or look it up in your package manage
  Without this package you may not be able to start apps by clicking the front panel.
         """
     if not cmdExists('orage'):
-        errormessages+="""
-Note: 'orage' calendar app not found. The panel will try to use the system's default calendar application /'
-when the calendar icon is clicked. You can also install 'orage' or drag any application onto the calendar /
-icon to set a custom calendar application.
-        """
+        # not worth a dialog at every start: the calendar button falls back to another
+        # calendar app (PicButtonCommand.resolve_calendar_button_desktop_entry)
+        print("Note: 'orage' not found; the calendar button uses another calendar app"
+              " (or drag one onto it).")
 
     print(errormessages)
 
