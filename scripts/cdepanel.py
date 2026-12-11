@@ -657,6 +657,10 @@ class CdePanel(QtWidgets.QWidget):
         drawer='NODRAWER'
         with open(layoutfile, "w", encoding="utf-8") as f:
             for c in self.findChildren(VBox):
+                # each button on its own: don't carry the previous button's app/drawer
+                # (a clock after a launcher with a drawer used to inherit that drawer)
+                app='NOAPP'
+                drawer='NODRAWER'
                 #workspacebut
                 if c.isLeftPagerSpacer: 
                     buttontype='workspacebuttons'
@@ -1104,6 +1108,7 @@ class CdePanel(QtWidgets.QWidget):
         b.fileicon=''
         b.update()
         b.setToolTip('')
+        self.saveAll()
     def deleteDrawerButton(self,b):
         bnew = PicButtonToggle('drawerbuttonempty','drawerbuttonempty','empty',self.opts,b.parent())
         bnew.isDrawer=True
@@ -1175,6 +1180,8 @@ class CdePanel(QtWidgets.QWidget):
         self.positionBottomCenter()
         self.rescaleDrawers()
         self.positionDrawers()
+        #New, Delete button and Move end here: save the layout (saveAll waits 3 s)
+        self.saveAll()
 
     def mouseMoveEvent(self, event):
         #moveComboButton has started
