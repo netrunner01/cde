@@ -1032,6 +1032,8 @@ class CdePanel(QtWidgets.QWidget):
             configure = menu.addAction('Settings')
             helpme = menu.addAction('Help')
         action = menu.exec_(self.mapToGlobal(event.pos()))
+        #the menu is a child of the panel: free it, or every right-click leaves one behind
+        menu.deleteLater()
         if action == minimize:
             self.minimizePanel()
         if action == reposition:
