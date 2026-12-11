@@ -138,6 +138,8 @@ class Drawer(QtWidgets.QWidget):
         entry.setParent(None) #delete NOW instead
         self.positionEntriesAndResizeDrawer()
         self.move(self.x0,self.y0bottom-self.height())
+        #save now: a drawer closed by starting an app from it is not saved
+        self.saveDrawerFile()
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls(): 
             event.acceptProposedAction()
