@@ -34,6 +34,8 @@ import shutil
 
 class Drawer(QtWidgets.QWidget):
     instancelist = []
+    #lines of the drawer file that gave no entry, see addEntriesFromDrawerFile
+    keptLines = ()
     #def __init__(self, drawerfile,  opts, parent=None):
     #need reference to mainwindow/cdepanel.. maybe do different later
     def __init__(self, drawerfile,  opts, mainwindow=None, parent=None): #hm yes yes
@@ -78,12 +80,22 @@ class Drawer(QtWidgets.QWidget):
                 else:
                     print('ERROR in drawer file '+self.drawerfile+', '+l+' not found')
                     continue
+        #keep the lines that gave no entry (the app isn't installed right now):
+        #saveDrawerFile writes them back after the entries
+        shown=[e.desktopentrypath for e in self.findChildren(DrawerEntry1)]
+        self.keptLines=[l.strip() for l in lines if l.strip() and l.strip() not in shown]
     def saveDrawerFile(self):
         print('SAVING DRAWER FILE '+self.drawerfile)
         with open(self.drawerfile, 'w', encoding='utf-8') as f:
+            saved=[]
             for e in self.findChildren(DrawerEntry1):
                 if not e.noSave:
                     f.write(e.desktopentrypath+'\n')
+                    saved.append(e.desktopentrypath)
+            #a kept line is dropped once its app is back as an entry
+            self.keptLines=[l for l in self.keptLines if l not in saved]
+            for l in self.keptLines:
+                f.write(l+'\n')
     @classmethod 
     def updateStyleSheets(cls):
         for i in Drawer.instancelist:
