@@ -26,6 +26,7 @@ import WorkspaceFuncs
 import process_launch
 import os
 from xdg import DesktopEntry
+from xdg.Exceptions import ParsingError
 from ColorFun import *
 import re
 from math import sqrt
@@ -74,7 +75,8 @@ class Drawer(QtWidgets.QWidget):
             l=l.strip() #strip newlines and whitespaces (space/tab)
             if l: # (if '') => skip emtpy lines
                 if os.path.isfile(l): #the desktopentrypath exists
-                    ex=DrawerEntry1(l,self.opts,self)
+                    try: ex=DrawerEntry1(l,self.opts,self)
+                    except ParsingError as e: print('ERROR in drawer file '+self.drawerfile+', '+str(e))
                 else:
                     print('ERROR in drawer file '+self.drawerfile+', '+l+' not found')
                     continue
@@ -151,7 +153,10 @@ class Drawer(QtWidgets.QWidget):
             for url in event.mimeData().urls():
                 #print(url)
                 desktopentrypath=str(url.toLocalFile())
-                self.ex=DrawerEntry1(desktopentrypath,self.opts,self)
+                try: self.ex=DrawerEntry1(desktopentrypath,self.opts,self)
+                except ParsingError as e: #not a .desktop file, or a broken one
+                    print('Not added to the drawer: '+str(e))
+                    continue
                 self.ex.show() #UUUUMMMM .... it remained invisible until this 'show'!!! WHY. It is parented after all
                 #remember for save
                 self.positionEntriesAndResizeDrawer()
@@ -391,17 +396,19 @@ class DrawerEntry1(DrawerEntryBase):
     #def __init__(self,labeltext,iconfile,command,desktopentrypath,opts,parent=None):
         #fontmetrix vor this
         H0=42
-        super(DrawerEntry1,self).__init__(H0,1.2,parent)
-        self.opts=opts
         #resolve snap/flatpak .desktop paths
         from PicButtonCommand import PicButtonCommandLauncher1
         desktopentrypath=PicButtonCommandLauncher1.resolve_desktop_entry(desktopentrypath)
+        #read it before the widget exists: if pyxdg raises ParsingError, no half-built
+        #entry is left in the drawer (to be saved in its file)
+        d=DesktopEntry.DesktopEntry(desktopentrypath)
+        super(DrawerEntry1,self).__init__(H0,1.2,parent)
+        self.opts=opts
         self.desktopentrypath=desktopentrypath
 
         #some entries in the drawer we dont want to save (the app manager)
         self.noSave=False
 
-        d=DesktopEntry.DesktopEntry(desktopentrypath)
         self.labeltext=d.getName()
         self.command=d.getExec()
         icon=d.getIcon()#'desktopentry' icon without path and extension
