@@ -155,3 +155,23 @@ def test_drop_of_a_broken_desktop_file_is_ignored(env):
     drop(d, str(broken))
     assert entries(d) == [a]
     assert saved(path) == [a]
+
+
+def test_icon_cacher_skips_an_unreadable_desktop_file(tmp_path, monkeypatch):
+    """The startup icon cacher keeps going past an empty .desktop line."""
+    import ColorFun
+
+    drawers = tmp_path / "drawers"
+    drawers.mkdir()
+    empty = tmp_path / "upgrading.desktop"
+    empty.write_text("")
+    good = tmp_path / "good.desktop"
+    good.write_text("[Desktop Entry]\nType=Application\nName=Good\nExec=true\nIcon=good-icon\n")
+    (drawers / "Tools").write_text("# a comment that mentions desktop\n%s\n%s\n" % (empty, good))
+    monkeypatch.setattr(ColorFun.Globals, "drawerdir", str(drawers), raising=False)
+    looked_up = []
+    monkeypatch.setattr(ColorFun, "findIconFromName1", lambda name: looked_up.append(name))
+
+    ColorFun.cacheIcons()
+
+    assert looked_up == ["good-icon"]

@@ -807,10 +807,16 @@ def cacheIcons():
 
     for desktopfile in stdout.splitlines():
         desktopfile=re.sub('^.*:',"",desktopfile)
-        d=DesktopEntry.DesktopEntry(desktopfile)
-        iconnamenoext=d.getIcon()
-        print('\n\nFind icon for combobutton '+iconnamenoext)
-        icon=findIconFromName1(iconnamenoext)
+        if desktopfile.lstrip().startswith('#'):
+            continue
+        #one unreadable .desktop file must not end the caching thread
+        try:
+            d=DesktopEntry.DesktopEntry(desktopfile)
+            iconnamenoext=d.getIcon()
+            print('\n\nFind icon for combobutton '+iconnamenoext)
+            icon=findIconFromName1(iconnamenoext)
+        except Exception as e:
+            print('cacheIcons: skipping %s: %r' % (desktopfile,e))
 
     return None
 
